@@ -1,0 +1,279 @@
+/* shared.js - dipakai semua halaman: koneksi WebSocket, suara, penyimpanan kecil */
+(function () {
+  'use strict';
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+
+  // localStorage kadang diblokir (mode privat) -> bungkus dengan try/catch
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* abaikan */ } },
+  };
+
+  // ID perangkat: supaya HP yang sama bisa tersambung ulang ke regunya tanpa ditolak
+  function getDeviceId() {
+    let id = store.get('bel_device_id');
+    if (!id) {
+      id = 'd' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      store.set('bel_device_id', id);
+    }
+    return id;
+  }
+
+  function fmtReaction(ms) {
+    if (ms == null) return '';
+    return (ms / 1000).toFixed(2).replace('.', ',') + ' detik';
+  }
+
+  /* ---------------- SUARA (Web Audio API, tanpa file audio) ---------------- */
+  const BelAudio = (function () {
+    let ctx = null;
+    let muted = store.get('bel_muted') === '1';
+    let stopFn = null;
+    const listeners = [];
+
+    function notify() { listeners.forEach((cb) => { try { cb(); } catch (e) { /* abaikan */ } }); }
+
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+        ctx.onstatechange = notify;
+        loadWinnerSound();
+      }
+      return ctx;
+    }
+
+    // Harus dipanggil dari sentuhan/klik pengguna (aturan browser, terutama iPhone)
+    function unlock() {
+      const c = ensure();
+      if (!c) return false;
+      if (c.state === 'suspended') { try { c.resume(); } catch (e) { /* abaikan */ } }
+      try { // bunyi hening 1 sampel, trik untuk iOS
+        const b = c.createBuffer(1, 1, 22050);
+        const s = c.createBufferSource();
+        s.buffer = b; s.connect(c.destination); s.start(0);
+      } catch (e) { /* abaikan */ }
+      return c.state === 'running';
+    }
+
+    const isUnlocked = () => !!ctx && ctx.state === 'running';
+    const isMuted = () => muted;
+    const canPlay = () => !muted && isUnlocked();
+
+    function beep(freq, dur, type, vol) {
+      if (!canPlay()) return;
+      const t = ctx.currentTime;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type || 'sine';
+      o.frequency.value = freq || 880;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol || 0.3, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.12));
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + (dur || 0.12) + 0.05);
+    }
+
+    // "Cring!" bel logam: beberapa nada tidak selaras yang cepat meredam, dibunyikan 2 kali
+    function synthDing() {
+      stopSounds();
+      const base = 1320;
+      const partials = [[1, 0.5], [2.76, 0.3], [5.4, 0.18], [8.93, 0.1]];
+      const hits = [0, 0.22];
+      const nodes = [];
+      hits.forEach((off, h) => {
+        const t = ctx.currentTime + off;
+        const vol = h === 0 ? 1 : 0.8;
+        partials.forEach(([mult, amp]) => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = 'sine';
+          o.frequency.value = base * mult;
+          const life = 1.4 / Math.sqrt(mult);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(amp * vol * 0.6, t + 0.004);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + life);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(t); o.stop(t + life + 0.05);
+          nodes.push(o);
+        });
+      });
+      stopFn = () => { nodes.forEach((o) => { try { o.stop(); } catch (e) { /* abaikan */ } }); stopFn = null; };
+    }
+    // Suara pemenang: file /sounds/buzzer.mp3 (dimuat sekali, lalu diputar dari memori).
+    // Jika file belum siap/gagal dimuat, dipakai bunyi "cring" buatan sebagai cadangan.
+    let winnerBuf = null, winnerLoading = false;
+    function loadWinnerSound() {
+      if (winnerBuf || winnerLoading || !ctx) return;
+      winnerLoading = true;
+      fetch('/sounds/buzzer.mp3')
+        .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+        .then((ab) => new Promise((ok, err) => ctx.decodeAudioData(ab, ok, err)))
+        .then((buf) => { winnerBuf = buf; })
+        .catch(() => { winnerLoading = false; });
+    }
+    function ding() {
+      if (!canPlay()) return;
+      if (!winnerBuf) { loadWinnerSound(); synthDing(); return; }
+      stopSounds();
+      const src = ctx.createBufferSource();
+      const g = ctx.createGain();
+      src.buffer = winnerBuf;
+      g.gain.value = 1;
+      src.connect(g); g.connect(ctx.destination);
+      src.start();
+      stopFn = () => { try { src.stop(); } catch (e) { /* abaikan */ } stopFn = null; };
+      src.onended = () => { stopFn = null; };
+    }
+    function stopSounds() { if (stopFn) stopFn(); }
+
+    function setMuted(v) {
+      muted = !!v;
+      store.set('bel_muted', muted ? '1' : '0');
+      if (muted) stopSounds();
+      notify();
+    }
+
+    // Aktifkan suara otomatis pada sentuhan/klik pertama di halaman
+    function autoUnlock() {
+      const evs = ['pointerdown', 'touchend', 'click', 'keydown'];
+      const handler = () => {
+        unlock();
+        if (isUnlocked()) evs.forEach((e) => document.removeEventListener(e, handler, true));
+      };
+      evs.forEach((e) => document.addEventListener(e, handler, true));
+    }
+
+    // Tombol mute: tulisan ikut berubah
+    function bindMuteButton(btn) {
+      const paint = () => {
+        btn.textContent = muted ? '🔇 Suara mati' : (isUnlocked() ? '🔊 Suara aktif' : '🔈 Ketuk utk suara');
+        btn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+      };
+      btn.addEventListener('click', () => { unlock(); setMuted(!muted); });
+      listeners.push(paint);
+      paint();
+    }
+
+    return { unlock, isUnlocked, isMuted, setMuted, beep, ding, stopSounds, autoUnlock, bindMuteButton, onChange(cb) { listeners.push(cb); } };
+  })();
+
+  /* ---------------- KONEKSI WEBSOCKET + PING + AUTO-RECONNECT ---------------- */
+  class BelSocket {
+    // opts: onOpen(), onMessage(msg), onStatus({connected, ping})
+    constructor(opts) {
+      this.o = opts || {};
+      this.ws = null;
+      this.retry = 0;
+      this.pingMs = null;
+      this.connected = false;
+      this.stopped = false;
+      this.lastPong = 0;
+      this.pingTimer = null;
+      this.retryTimer = null;
+
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) this._ping(); });
+      window.addEventListener('online', () => { if (!this.connected) this._reconnectNow(); });
+      this.connect();
+    }
+
+    url() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'; }
+
+    connect() {
+      if (this.stopped) return;
+      let ws;
+      try { ws = new WebSocket(this.url()); } catch (e) { this._scheduleRetry(); return; }
+      this.ws = ws;
+      ws.onopen = () => {
+        if (this.ws !== ws) return;
+        this.retry = 0;
+        this.connected = true;
+        this.lastPong = Date.now();
+        this._startPing();
+        if (this.o.onOpen) this.o.onOpen();
+        this._status();
+      };
+      ws.onmessage = (ev) => {
+        let m;
+        try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (m.type === 'pong') {
+          this.pingMs = Math.max(0, Math.round(performance.now() - m.t));
+          this.lastPong = Date.now();
+          this._status();
+          return;
+        }
+        if (this.o.onMessage) this.o.onMessage(m);
+      };
+      ws.onclose = () => this._dropped(ws);
+      ws.onerror = () => { try { ws.close(); } catch (e) { /* abaikan */ } };
+    }
+
+    _dropped(ws) {
+      if (this.ws !== ws) return;
+      this.ws = null;
+      this.connected = false;
+      this.pingMs = null;
+      clearInterval(this.pingTimer);
+      this._status();
+      this._scheduleRetry();
+    }
+
+    _scheduleRetry() {
+      if (this.stopped) return;
+      clearTimeout(this.retryTimer);
+      this.retry += 1;
+      this.retryTimer = setTimeout(() => this.connect(), Math.min(3000, 300 * this.retry));
+    }
+
+    _reconnectNow() {
+      if (this.stopped) return;
+      clearTimeout(this.retryTimer);
+      if (this.ws) { const w = this.ws; try { w.close(); } catch (e) { /* abaikan */ } this._dropped(w); }
+      this.connect();
+    }
+
+    _startPing() {
+      clearInterval(this.pingTimer);
+      this.pingTimer = setInterval(() => {
+        // tidak ada balasan > 6 detik: anggap putus, sambung ulang
+        if (this.connected && Date.now() - this.lastPong > 6000) { this._reconnectNow(); return; }
+        this._ping();
+      }, 2000);
+      this._ping();
+    }
+
+    _ping() { this.send({ type: 'ping', t: performance.now() }); }
+
+    _status() { if (this.o.onStatus) this.o.onStatus({ connected: this.connected, ping: this.pingMs }); }
+
+    send(obj) {
+      if (this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify(obj)); return true; }
+      return false;
+    }
+
+    stop() { // berhenti menyambung ulang (mis. HP lain mengambil alih regu)
+      this.stopped = true;
+      clearTimeout(this.retryTimer);
+      clearInterval(this.pingTimer);
+      if (this.ws) { try { this.ws.close(); } catch (e) { /* abaikan */ } }
+      this.connected = false;
+      this._status();
+    }
+  }
+
+  // Teks status koneksi + warna titik
+  function paintConnection(dotEl, textEl, s) {
+    let cls = 'off', txt = 'Terputus - menyambung ulang...';
+    if (s.connected) {
+      const p = s.ping;
+      cls = p == null ? 'ok' : p < 100 ? 'good' : p < 250 ? 'ok' : 'bad';
+      txt = 'Terhubung' + (p == null ? '' : ' · ' + p + ' ms');
+    }
+    dotEl.className = 'dot ' + cls;
+    textEl.textContent = txt;
+  }
+
+  window.Bel = { $, store, getDeviceId, fmtReaction, BelAudio, BelSocket, paintConnection };
+})();

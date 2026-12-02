@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bel Cerdas Cermat</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="home-page">
+  <header class="hero">
+    <div class="hero-emoji" aria-hidden="true">🔔</div>
+    <h1>Bel Cerdas Cermat</h1>
+    <p class="hero-sub">Regu yang menekan bel paling dulu, menang.</p>
+  </header>
+
+  <main class="container">
+    <section class="card address-card">
+      <h2>1. Sambungkan HP ke WiFi yang sama</h2>
+      <p class="muted">Semua HP dan laptop harus memakai WiFi / hotspot yang sama dengan laptop ini. Internet tidak diperlukan.</p>
+      <div class="address-row">
+        <div>
+          <div class="label">Alamat laptop ini</div>
+          <div id="address" class="address">memuat...</div>
+        </div>
+        <div class="address-actions">
+          <select id="ipSelect" class="select hidden" aria-label="Pilih alamat IP"></select>
+          <button id="copyBtn" class="btn btn-soft" type="button">Salin alamat</button>
+        </div>
+      </div>
+      <p id="ipWarn" class="warn hidden">Alamat IP belum ditemukan. Nyalakan WiFi / hotspot lalu jalankan ulang server.</p>
+    </section>
+
+    <section class="card">
+      <h2>2. Peserta scan QR sesuai regunya</h2>
+      <div id="teamGrid" class="qr-grid"></div>
+    </section>
+
+    <section class="card">
+      <h2>3. Juri membuka panel juri</h2>
+      <div class="juri-row">
+        <div id="juriQr" class="qr-box small"></div>
+        <div>
+          <p class="muted">Buka di laptop juri atau scan dengan HP juri.</p>
+          <a id="juriLink" class="btn btn-primary" href="/juri">Buka Panel Juri</a>
+          <div id="juriUrl" class="url"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/qr.js"></script>
+  <script src="/index.js"></script>
+</body>
+</html>

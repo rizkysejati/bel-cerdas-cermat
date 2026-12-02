@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#fdf7ff">
+  <title>Bel Regu</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="team-page" data-view="offline">
+  <header class="topbar">
+    <div class="conn" aria-live="polite"><span id="dot" class="dot off"></span><span id="connText">Menyambung...</span></div>
+    <button id="muteBtn" class="chip" type="button"></button>
+  </header>
+
+  <main class="team-main">
+    <div id="teamName" class="team-name">Regu</div>
+    <div class="bell-wrap">
+      <button id="bell" class="bell" type="button" disabled>
+        <span id="bellLabel" class="bell-label">MENYAMBUNG</span>
+        <span id="bellSub" class="bell-sub"></span>
+      </button>
+    </div>
+    <div id="hint" class="team-hint">Pastikan HP tersambung ke WiFi lomba.</div>
+  </main>
+
+  <div id="overlay" class="overlay hidden">
+    <div class="overlay-card">
+      <h2 id="ovTitle"></h2>
+      <p id="ovText"></p>
+      <button id="ovBtn" class="btn btn-primary hidden" type="button"></button>
+    </div>
+  </div>
+
+  <script src="/shared.js"></script>
+  <script src="/team.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "bel-cerdas-cermat",
+  "version": "0.1.0",
+  "description": "Bel cerdas cermat / OSN lewat jaringan lokal (offline). Tanpa dependensi.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "license": "MIT"
+}
