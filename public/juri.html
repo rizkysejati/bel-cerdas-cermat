@@ -7,35 +7,55 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="juri-page">
-  <header class="topbar">
-    <div class="topbar-title">⚖️ Panel Juri</div>
-    <div class="topbar-right">
-      <div class="conn" aria-live="polite"><span id="dot" class="dot off"></span><span id="connText">Menyambung...</span></div>
-      <button id="muteBtn" class="chip" type="button"></button>
-    </div>
-  </header>
 
-  <main class="container">
-    <div id="audioHint" class="notice hidden">🔈 Klik di mana saja pada halaman ini satu kali agar bunyi bel aktif.</div>
+  <!-- Login PIN -->
+  <div id="login" class="login-wrap hidden">
+    <form id="loginForm" class="card login-card" autocomplete="off">
+      <div class="hero-emoji" aria-hidden="true">⚖️</div>
+      <h1>Panel Juri</h1>
+      <p class="muted">Masukkan PIN juri dari panitia.</p>
+      <input id="pin" class="input pin-input" type="password" inputmode="text" maxlength="12" placeholder="PIN" aria-label="PIN juri" autocomplete="off">
+      <button class="btn btn-primary btn-wide" type="submit">Masuk</button>
+      <div id="loginErr" class="login-err" role="alert"></div>
+      <div class="conn center"><span id="dotL" class="dot off"></span><span id="connTextL">Menyambung...</span></div>
+    </form>
+  </div>
 
-    <section id="status" class="status-card" data-mode="closed" aria-live="assertive">
-      <div id="statusKicker" class="status-kicker">Status bel</div>
-      <div id="statusMain" class="status-main">BEL DITUTUP</div>
-      <div id="statusSub" class="status-sub">Tekan BUKA BEL saat soal selesai dibacakan.</div>
-    </section>
+  <!-- Panel -->
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <div class="topbar-title"><img data-event-logo class="top-logo hidden" alt=""> <span>⚖️ Juri</span> <span class="event-pill" data-event-name></span></div>
+      <div class="topbar-right">
+        <div class="conn" aria-live="polite"><span id="dot" class="dot off"></span><span id="connText">Menyambung...</span></div>
+        <button id="muteBtn" class="chip" type="button"></button>
+        <button id="logoutBtn" class="chip" type="button">Keluar</button>
+      </div>
+    </header>
 
-    <section class="controls">
-      <button id="resetBtn" class="btn btn-big btn-reset" type="button">↺ RESET</button>
-      <button id="toggleBtn" class="btn btn-big btn-open" type="button">▶ BUKA BEL</button>
-    </section>
+    <main class="container">
+      <div id="audioHint" class="notice hidden">🔈 Klik di mana saja pada halaman ini satu kali agar bunyi bel aktif.</div>
 
-    <section class="card">
-      <h2>Regu</h2>
-      <div id="teamList" class="team-list"></div>
-    </section>
+      <section id="status" class="status-card" data-mode="closed" aria-live="assertive">
+        <div id="statusKicker" class="status-kicker">Status bel</div>
+        <div id="statusMain" class="status-main">BEL DITUTUP</div>
+        <div id="statusSub" class="status-sub">Tekan BUKA BEL saat soal selesai dibacakan.</div>
+      </section>
 
-    <p class="muted center">Alur: <b>RESET</b> → <b>BUKA BEL</b> → regu menekan → lihat pemenang → <b>RESET</b> untuk soal berikutnya.</p>
-  </main>
+      <section id="controls" class="controls">
+        <button id="resetBtn" data-perm="reset" class="btn btn-big btn-reset" type="button">↺ RESET</button>
+        <button id="toggleBtn" data-perm="bukaTutup" class="btn btn-big btn-open" type="button">▶ BUKA BEL</button>
+      </section>
+      <div id="noControls" class="notice hidden">Anda hanya bisa melihat. Operator belum mengizinkan tombol kontrol untuk juri.</div>
+      <div id="deniedMsg" class="notice hidden">Fitur ini tidak diizinkan oleh operator.</div>
+
+      <section class="card">
+        <h2>Regu</h2>
+        <div id="teamList" class="team-list"></div>
+      </section>
+
+      <p class="muted center">Alur: <b>RESET</b> → <b>BUKA BEL</b> → regu menekan → lihat pemenang → <b>RESET</b> untuk soal berikutnya.</p>
+    </main>
+  </div>
 
   <script src="/shared.js"></script>
   <script src="/juri.js"></script>

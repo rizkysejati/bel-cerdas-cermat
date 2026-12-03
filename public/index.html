@@ -9,7 +9,8 @@
 <body class="home-page">
   <header class="hero">
     <div class="hero-emoji" aria-hidden="true">🔔</div>
-    <h1>Bel Cerdas Cermat</h1>
+    <img data-event-logo class="hero-logo hidden" alt="">
+    <h1 data-event-name>Bel Cerdas Cermat</h1>
     <p class="hero-sub">Regu yang menekan bel paling dulu, menang.</p>
   </header>
 
@@ -36,18 +37,23 @@
     </section>
 
     <section class="card">
-      <h2>3. Juri membuka panel juri</h2>
+      <h2>3. Juri, operator, dan layar</h2>
       <div class="juri-row">
         <div id="juriQr" class="qr-box small"></div>
         <div>
           <p class="muted">Buka di laptop juri atau scan dengan HP juri.</p>
-          <a id="juriLink" class="btn btn-primary" href="/juri">Buka Panel Juri</a>
+          <div class="link-row">
+            <a id="juriLink" class="btn btn-primary" href="/juri">Panel Juri</a>
+            <a class="btn btn-soft" href="/operator">Operator</a>
+            <a class="btn btn-soft" href="/layar" target="_blank" rel="noopener">Layar penonton</a>
+          </div>
           <div id="juriUrl" class="url"></div>
         </div>
       </div>
     </section>
   </main>
 
+  <script src="/shared.js"></script>
   <script src="/qr.js"></script>
   <script src="/index.js"></script>
 </body>

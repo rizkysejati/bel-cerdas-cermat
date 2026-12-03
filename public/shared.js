@@ -275,5 +275,50 @@
     textEl.textContent = txt;
   }
 
-  window.Bel = { $, store, getDeviceId, fmtReaction, BelAudio, BelSocket, paintConnection };
+  // Warna teks yang terbaca di atas warna regu (gelap -> putih, terang -> tinta gelap)
+  function inkFor(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return '#2b2250';
+    const n = parseInt(m[1], 16);
+    const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+    return L > 0.35 ? '#2b2250' : '#ffffff';
+  }
+
+  // Token login (PIN) disimpan per peran supaya refresh halaman tidak minta PIN lagi
+  const auth = {
+    get(role) { return store.get('bel_token_' + role); },
+    set(role, t) { store.set('bel_token_' + role, t); },
+    clear(role) { try { localStorage.removeItem('bel_token_' + role); } catch (e) { /* abaikan */ } },
+  };
+
+  // Terapkan pengaturan acara dari server: tema, nama acara, logo, banner mode tes
+  function applyEvent(st) {
+    if (!st) return;
+    document.body.dataset.theme = st.theme || 'pastel';
+    document.querySelectorAll('[data-event-name]').forEach((el) => { el.textContent = st.eventName || ''; });
+    document.querySelectorAll('[data-event-logo]').forEach((img) => {
+      if (st.logo) {
+        if (img.getAttribute('src') !== st.logo) img.src = st.logo;
+        img.classList.remove('hidden');
+      } else {
+        img.classList.add('hidden');
+        img.removeAttribute('src');
+      }
+    });
+    let b = document.getElementById('testBanner');
+    if (st.testMode) {
+      if (!b) {
+        b = document.createElement('div');
+        b.id = 'testBanner';
+        b.className = 'test-banner';
+        b.textContent = 'MODE TES - hasil tidak dihitung';
+        document.body.appendChild(b);
+      }
+    } else if (b) {
+      b.remove();
+    }
+  }
+
+  window.Bel = { $, store, getDeviceId, fmtReaction, BelAudio, BelSocket, paintConnection, auth, applyEvent, inkFor };
 })();

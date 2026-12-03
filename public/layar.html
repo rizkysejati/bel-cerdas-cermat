@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Layar - Bel Cerdas Cermat</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="layar-page">
+  <header class="layar-head">
+    <img data-event-logo class="layar-logo hidden" alt="">
+    <div class="layar-title" data-event-name>Bel Cerdas Cermat</div>
+    <div class="layar-conn"><span id="dot" class="dot off"></span></div>
+  </header>
+
+  <main id="stage" class="layar-stage" aria-live="polite"></main>
+
+  <!-- layar pemenang (otomatis muncul saat ada pemenang bel) -->
+  <section id="winner" class="winner-full hidden" aria-live="assertive">
+    <div class="winner-kicker">PEMENANG BEL</div>
+    <div id="winnerName" class="winner-name"></div>
+    <div id="winnerSub" class="winner-sub"></div>
+  </section>
+
+  <div id="controls" class="layar-controls">
+    <button id="fsBtn" class="chip" type="button" title="Layar penuh (F)">⛶ Layar penuh</button>
+    <button id="contrastBtn" class="chip" type="button" title="Kontras tinggi (C)">◐ Kontras</button>
+    <button id="muteBtn" class="chip" type="button"></button>
+  </div>
+
+  <script src="/shared.js"></script>
+  <script src="/layar.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 /* team.js - bel di HP peserta (/regu/A, /regu/B, ...) */
 (function () {
   'use strict';
-  const { $, getDeviceId, BelAudio, BelSocket, paintConnection } = Bel;
+  const { $, getDeviceId, BelAudio, BelSocket, paintConnection, applyEvent, inkFor } = Bel;
 
   const m = location.pathname.match(/\/regu\/([A-Za-z])/);
   const teamId = (m ? m[1] : (new URLSearchParams(location.search).get('team') || '')).toUpperCase();
@@ -29,6 +29,7 @@
     if (!sock || !sock.connected || !joined || !st) return 'offline';
     if (st.winner === teamId) return 'menang';
     if (st.winner) return 'terkunci';
+    if (st.falsed && st.falsed.includes(teamId)) return 'salahstart';
     return st.open ? 'siap' : 'tutup';
   }
 
@@ -40,11 +41,13 @@
     if (me) {
       $('#teamName').textContent = me.name;
       document.body.style.setProperty('--team', me.color);
+      document.body.style.setProperty('--on-team', inkFor(me.color));
     }
 
     let label = 'MENYAMBUNG', sub = '', hint = 'Pastikan HP tersambung ke WiFi lomba.';
     if (view === 'siap') { label = 'SIAP'; sub = 'Tekan secepatnya!'; hint = 'Bel terbuka'; }
-    else if (view === 'tutup') { label = 'BEL DITUTUP'; sub = 'Tunggu juri membuka bel'; hint = ''; }
+    else if (view === 'tutup') { label = 'BEL DITUTUP'; sub = 'Tunggu juri membuka bel'; hint = st.falseStart && !st.testMode ? 'Jangan menekan sebelum bel dibuka!' : ''; }
+    else if (view === 'salahstart') { label = 'SALAH START'; sub = 'Terkunci sampai ronde berikutnya'; hint = 'Kamu menekan sebelum bel dibuka'; }
     else if (view === 'terkunci') {
       const w = st.teams.find((t) => t.id === st.winner);
       label = 'TERKUNCI'; sub = (w ? w.name : 'Regu lain') + ' lebih dulu'; hint = 'Tunggu juri mereset bel';
@@ -110,11 +113,11 @@
         break;
       case 'kicked':
         joined = false;
-        blocked = { code: 'kicked', message: msg.message || 'Regu ini sekarang dibuka di perangkat lain.' };
+        blocked = { code: msg.reason === 'disabled' ? 'noteam' : 'kicked', message: msg.message || 'Regu ini sekarang dibuka di perangkat lain.' };
         sock.stop();
         render();
         break;
-      case 'state': st = msg; awaiting = false; render(); break;
+      case 'state': st = msg; awaiting = false; applyEvent(msg); render(); break;
       case 'winner':
         awaiting = false;
         if (msg.team === teamId) { BelAudio.ding(); vibrate([200, 100, 200, 100, 400]); }
@@ -123,7 +126,11 @@
       case 'reset': awaiting = false; BelAudio.beep(660, 0.1, 'sine', 0.15); break;
       case 'ignored':
         awaiting = false;
-        if (msg.reason === 'closed') {
+        if (msg.reason === 'falsestart') {
+          bell.classList.remove('shake'); void bell.offsetWidth; bell.classList.add('shake');
+          vibrate([120, 60, 120]);
+          BelAudio.beep(200, 0.3, 'square', 0.2);
+        } else if (msg.reason === 'closed') {
           bell.classList.remove('shake'); void bell.offsetWidth; bell.classList.add('shake');
           bellSub.textContent = 'Bel belum dibuka!';
           vibrate(80);

@@ -102,7 +102,7 @@ a { color: inherit; }
 }
 .team-name {
   font-size: clamp(1.4rem, 6vw, 2.4rem); font-weight: 800; padding: 6px 22px; border-radius: 999px;
-  background: var(--team); color: var(--ink); box-shadow: var(--shadow); position: relative; z-index: 2;
+  background: var(--team); color: var(--on-team, var(--ink)); box-shadow: var(--shadow); position: relative; z-index: 2;
 }
 .bell-wrap { display: grid; place-items: center; width: 100%; }
 .bell {
@@ -159,7 +159,7 @@ a { color: inherit; }
 .status-card[data-mode="offline"] { background: #f1f0f7; }
 .status-card[data-mode="closed"] { background: linear-gradient(160deg, #eef0ff, #e3ecff); border-color: #c9d3ff; }
 .status-card[data-mode="open"] { background: linear-gradient(160deg, #eafff3, #dcfbe9); border-color: #8fe6b3; animation: ready 1.1s ease-in-out infinite; }
-.status-card[data-mode="winner"] { background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--team) 35%, #fff), var(--team)); border-color: var(--team); }
+.status-card[data-mode="winner"] { background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--team) 82%, #fff), var(--team)); border-color: var(--team); }
 .status-card[data-mode="winner"] .status-sub { color: var(--ink); }
 .status-card.pop { animation: pop .6s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes pop { 0% { transform: scale(.85); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
@@ -195,3 +195,169 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* =====================================================================
+   TAHAP 2: tema, login, operator, layar penonton, salah start
+   ===================================================================== */
+
+/* ---------- tema warna (dipilih operator) ---------- */
+body[data-theme="laut"]   { --bg: #f2f9ff; --bg2: #e0f0ff; --primary: #3b9be8; }
+body[data-theme="hutan"]  { --bg: #f3fbf5; --bg2: #e2f6e9; --primary: #3fae6a; }
+body[data-theme="senja"]  { --bg: #fff8f1; --bg2: #ffeede; --primary: #f08a4b; }
+body[data-theme="permen"] { --bg: #fff5fa; --bg2: #ffe9f4; --primary: #ec6fa8; }
+
+.small { font-size: .85rem; }
+.input {
+  font: inherit; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--line);
+  background: #fff; color: var(--ink); width: 100%; min-width: 0;
+}
+.input:focus, .select:focus { outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent); border-color: var(--primary); }
+.btn-wide { width: 100%; }
+.btn-danger { background: #ffc4c9; color: #5e1520; }
+.event-pill { font-weight: 600; font-size: .85rem; color: var(--muted); background: #fff; border: 1px solid var(--line); padding: 3px 10px; border-radius: 999px; }
+.event-pill:empty { display: none; }
+.top-logo { height: 30px; width: auto; vertical-align: middle; border-radius: 6px; margin-right: 4px; }
+.test-banner {
+  position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 50;
+  background: #ff9f1c; color: #3b2300; font-weight: 800; padding: 6px 16px; border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .25); pointer-events: none; font-size: .85rem; white-space: nowrap;
+}
+
+/* ---------- login PIN ---------- */
+.login-wrap { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+.login-card { width: 100%; max-width: 380px; display: grid; gap: 12px; text-align: center; }
+.login-card h1 { margin: 0; font-size: 1.7rem; }
+.login-card p { margin: 0; }
+.pin-input { text-align: center; font-size: 1.5rem; letter-spacing: .25em; font-weight: 700; }
+.login-err { min-height: 1.4em; color: #c0283a; font-weight: 700; }
+
+/* ---------- team: event + salah start ---------- */
+.event-line { color: var(--muted); font-weight: 700; font-size: .95rem; text-align: center; }
+.event-line:empty { display: none; }
+.team-page[data-view="salahstart"] { background: linear-gradient(160deg, #fff4e0, #ffe8c2); }
+.team-page[data-view="salahstart"] .bell { --bell: #ffb74d; --bell-ink: #5a3000; }
+.team-page[data-view="salahstart"] .bell-label { font-size: clamp(1.7rem, 9.5vw, 3.6rem); }
+
+/* ---------- juri: salah start + kontrol ---------- */
+.team-row.is-falsed { border-color: #ffb74d; background: #fff1dc; }
+.controls { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+
+/* ---------- operator ---------- */
+.op-grid { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); align-items: start; }
+.op-wide { grid-column: 1 / -1; }
+.op-status {
+  font-size: clamp(1.4rem, 5vw, 2.2rem); font-weight: 900; padding: 14px; border-radius: 18px; text-align: center; margin-bottom: 12px;
+  background: #e3ecff;
+}
+.op-status[data-mode="open"] { background: #dcfbe9; }
+.op-status[data-mode="winner"] { background: #fff0b3; }
+.op-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+.op-buttons .btn { flex: 1 1 180px; padding: 16px 12px; }
+.field-label { font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 6px; }
+.field-label:first-of-type { margin-top: 6px; }
+.row { display: flex; gap: 8px; }
+.theme-list { display: flex; gap: 8px; flex-wrap: wrap; }
+.theme-btn {
+  appearance: none; font: inherit; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  padding: 8px 14px; border-radius: 999px; border: 2px solid var(--line); background: #fff; color: var(--ink); font-weight: 700;
+}
+.theme-btn.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, #fff); }
+.theme-dot { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+.logo-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.logo-preview { width: 84px; height: 84px; object-fit: contain; border-radius: 14px; border: 1px solid var(--line); background: #fff; padding: 4px; }
+.logo-row .btn { margin: 0 6px 6px 0; padding: 9px 14px; }
+.team-edit { display: grid; gap: 8px; margin: 12px 0; }
+.team-edit-row { display: grid; grid-template-columns: 30px 1fr 52px; gap: 8px; align-items: center; transition: opacity .15s; }
+.team-edit-row.inactive { opacity: .4; }
+.team-edit-id { font-weight: 900; text-align: center; background: #efeaff; border-radius: 10px; padding: 8px 0; }
+.color-input { width: 52px; height: 42px; padding: 2px; border-radius: 12px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+.switch-row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; cursor: pointer; }
+.switch-row input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--primary); flex: none; }
+.perm-list { display: grid; gap: 6px; margin-top: 8px; }
+.perm-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #faf8ff; cursor: pointer; }
+.perm-item input { width: 20px; height: 20px; accent-color: var(--primary); }
+.perm-item .soon { margin-left: auto; color: var(--muted); font-weight: 600; }
+.screen-list { display: grid; gap: 8px; margin-top: 8px; }
+.screen-row { display: grid; grid-template-columns: 14px 80px 1fr; gap: 10px; align-items: center; }
+.screen-name { font-weight: 800; text-decoration: none; }
+.screen-name:hover { text-decoration: underline; }
+.link-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+/* ---------- layar penonton ---------- */
+.layar-page {
+  --board-gap: 2vmin;
+  height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column;
+  cursor: default; user-select: none;
+}
+.layar-head { display: flex; align-items: center; gap: 2vmin; padding: 2vmin 3vmin 0; }
+.layar-logo { height: 8vmin; width: auto; border-radius: 1vmin; }
+.layar-title { font-size: 4vmin; font-weight: 900; flex: 1; }
+.layar-stage { flex: 1; min-height: 0; padding: 2vmin 3vmin 3vmin; display: flex; flex-direction: column; gap: var(--board-gap); }
+
+.board { flex: 1; min-height: 0; display: grid; gap: var(--board-gap); grid-template-columns: repeat(3, 1fr); }
+.board[data-n="4"] { grid-template-columns: repeat(2, 1fr); }
+.board[data-n="5"], .board[data-n="6"] { grid-template-columns: repeat(3, 1fr); }
+.board-card {
+  --team: #c9d3ff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1vmin; min-height: 0;
+  border-radius: 3vmin; background: color-mix(in srgb, var(--team) 38%, #fff); border: .8vmin solid var(--team);
+  box-shadow: var(--shadow); padding: 1vmin;
+}
+.board-name { font-size: 5vmin; font-weight: 900; text-align: center; line-height: 1.05; }
+.board-score { font-size: 20vmin; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.board.compact .board-name { font-size: 3.6vmin; }
+.board.compact .board-score { font-size: 13vmin; }
+
+.bigstatus { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border-radius: 4vmin; background: #e3ecff; gap: 1.5vmin; padding: 2vmin; }
+.bigstatus[data-mode="open"] { background: #bff3d3; animation: ready 1.1s ease-in-out infinite; }
+.bigstatus-main { font-size: 13vmin; font-weight: 900; line-height: 1; }
+.bigstatus-sub { font-size: 4vmin; font-weight: 700; color: var(--muted); }
+.bigstatus-fs { font-size: 3.4vmin; font-weight: 800; background: #ffe0b3; color: #5a3000; padding: .8vmin 2vmin; border-radius: 999px; }
+.bigstatus.is-small { flex: 2; }
+.bigstatus.is-small .bigstatus-main { font-size: 8vmin; }
+.bigstatus.is-small .bigstatus-sub { font-size: 3vmin; }
+.bigstatus.is-small .bigstatus-fs { font-size: 2.6vmin; }
+
+.timerbox { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 4vmin; background: #fff; border: .6vmin solid var(--line); box-shadow: var(--shadow); gap: 1vmin; }
+.timer-digits { font-size: 30vmin; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.timer-note { font-size: 2.6vmin; color: var(--muted); font-weight: 600; }
+.timerbox.is-small { flex: 1; }
+.timerbox.is-small .timer-digits { font-size: 11vmin; }
+.timerbox.is-small .timer-note { font-size: 2vmin; }
+.combo-top { display: flex; gap: var(--board-gap); flex: 0 0 38%; min-height: 0; }
+
+.winner-full {
+  --team: #ffd34e;
+  position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vmin; text-align: center;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--team) 82%, #fff), var(--team) 75%);
+  animation: winin .5s cubic-bezier(.2, 1.4, .4, 1);
+}
+.winner-kicker { font-size: 5vmin; font-weight: 900; letter-spacing: .15em; }
+.winner-name { font-size: 22vmin; font-weight: 900; line-height: 1; animation: winpulse 1s ease-in-out infinite; padding: 0 3vmin; }
+.winner-sub { font-size: 5vmin; font-weight: 700; }
+@keyframes winin { 0% { transform: scale(.7); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+.layar-controls { position: fixed; right: 14px; bottom: 14px; z-index: 40; display: flex; gap: 8px; transition: opacity .4s; }
+.layar-controls.faded { opacity: 0; pointer-events: none; }
+
+/* mode kontras tinggi (hitam-putih, huruf besar, garis tebal) */
+body.contrast { background: #000; color: #fff; }
+body.contrast .layar-title { color: #fff; }
+body.contrast .board-card { background: #000; border: 1.2vmin solid var(--team); box-shadow: none; }
+body.contrast .board-name { color: #fff; }
+body.contrast .board-card { border-width: 1.6vmin; }
+body.contrast .board-score { color: #fff; }
+body.contrast .bigstatus { background: #000; border: 1.2vmin solid #fff; }
+body.contrast .bigstatus[data-mode="open"] { background: #00c853; color: #000; border-color: #00c853; }
+body.contrast .bigstatus-sub, body.contrast .timer-note { color: #fff; }
+body.contrast .timerbox { background: #000; border: 1.2vmin solid #fff; box-shadow: none; }
+body.contrast .timer-digits { color: #ffeb3b; }
+body.contrast .winner-full { background: var(--team); color: #000; }
+body.contrast .chip { background: #fff; color: #000; border-color: #fff; }
+body.contrast .dot.off { background: #888; }
+.hero-logo { height: 84px; width: auto; border-radius: 16px; margin-bottom: 6px; }
+
+/* teks mengikuti warna regu (terbaca di warna gelap maupun terang) */
+.status-card[data-mode="winner"], .status-card[data-mode="winner"] .status-kicker, .status-card[data-mode="winner"] .status-sub { color: var(--on-team, var(--ink)); }
+.winner-full { color: var(--on-team, var(--ink)); }
+body.contrast .winner-full { color: var(--on-team, #000); }

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operator - Bel Cerdas Cermat</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="operator-page">
+
+  <!-- Login PIN -->
+  <div id="login" class="login-wrap hidden">
+    <form id="loginForm" class="card login-card" autocomplete="off">
+      <div class="hero-emoji" aria-hidden="true">🛠️</div>
+      <h1>Panel Operator</h1>
+      <p class="muted">Masukkan PIN operator.</p>
+      <input id="pin" class="input pin-input" type="password" maxlength="12" placeholder="PIN" aria-label="PIN operator" autocomplete="off">
+      <button class="btn btn-primary btn-wide" type="submit">Masuk</button>
+      <div id="loginErr" class="login-err" role="alert"></div>
+      <div class="conn center"><span id="dotL" class="dot off"></span><span id="connTextL">Menyambung...</span></div>
+    </form>
+  </div>
+
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <div class="topbar-title"><img data-event-logo class="top-logo hidden" alt=""> <span>🛠️ Operator</span> <span class="event-pill" data-event-name></span></div>
+      <div class="topbar-right">
+        <div class="conn" aria-live="polite"><span id="dot" class="dot off"></span><span id="connText">Menyambung...</span></div>
+        <button id="muteBtn" class="chip" type="button"></button>
+        <button id="logoutBtn" class="chip" type="button">Keluar</button>
+      </div>
+    </header>
+
+    <main class="container op-grid">
+
+      <!-- Kontrol cepat -->
+      <section class="card op-wide">
+        <h2>Kontrol cepat</h2>
+        <div id="opStatus" class="op-status" data-mode="closed">BEL DITUTUP</div>
+        <div class="op-buttons">
+          <button id="opToggle" class="btn btn-open" type="button">▶ BUKA BEL</button>
+          <button id="opReset" class="btn btn-reset" type="button">↺ Reset ronde</button>
+          <button id="opResetAll" class="btn btn-danger" type="button">⚠ Reset semua</button>
+        </div>
+        <p class="muted small">Reset semua: mengosongkan pemenang, salah start, dan skor (skor aktif di Tahap 3).</p>
+      </section>
+
+      <!-- Acara -->
+      <section class="card">
+        <h2>Acara</h2>
+        <label class="field-label" for="eventName">Nama acara</label>
+        <div class="row">
+          <input id="eventName" class="input" type="text" maxlength="60" placeholder="Nama acara">
+          <button id="saveEvent" class="btn btn-primary" type="button">Simpan</button>
+        </div>
+
+        <div class="field-label">Tema warna</div>
+        <div id="themeList" class="theme-list"></div>
+
+        <div class="field-label">Logo</div>
+        <div class="logo-row">
+          <img data-event-logo class="logo-preview hidden" alt="Logo acara">
+          <div>
+            <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden">
+            <button id="logoPick" class="btn btn-soft" type="button">Pilih gambar logo</button>
+            <button id="logoDel" class="btn btn-soft" type="button">Hapus logo</button>
+            <div id="logoMsg" class="muted small"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Regu -->
+      <section class="card">
+        <h2>Regu</h2>
+        <label class="field-label" for="teamCount">Jumlah regu aktif</label>
+        <select id="teamCount" class="select">
+          <option value="3">3 regu</option><option value="4">4 regu</option><option value="5">5 regu</option><option value="6">6 regu</option>
+        </select>
+        <div id="teamRows" class="team-edit"></div>
+        <button id="saveTeams" class="btn btn-primary" type="button">Simpan regu</button>
+        <div id="teamMsg" class="muted small"></div>
+      </section>
+
+      <!-- Opsi lomba -->
+      <section class="card">
+        <h2>Opsi lomba</h2>
+        <label class="switch-row">
+          <input id="optFalse" type="checkbox">
+          <span><b>False start</b><br><small class="muted">Menekan sebelum bel dibuka mengunci regu itu sampai ronde di-reset.</small></span>
+        </label>
+        <label class="switch-row">
+          <input id="optTest" type="checkbox">
+          <span><b>Mode tes</b><br><small class="muted">Untuk latihan: banner "MODE TES" tampil di semua layar, false start dimatikan, hasil tidak dihitung.</small></span>
+        </label>
+      </section>
+
+      <!-- Izin juri -->
+      <section class="card">
+        <h2>Izin juri</h2>
+        <p class="muted small">Centang fitur yang boleh dipakai juri. Yang tidak dicentang disembunyikan di panel juri.</p>
+        <div id="permList" class="perm-list"></div>
+      </section>
+
+      <!-- Layar -->
+      <section class="card">
+        <h2>Layar penonton</h2>
+        <p class="muted small">Tiap layar membuka alamat sendiri (<b>/layar</b>, <b>/layar/2</b>, ...). Tampilannya diatur di sini. Saat ada pemenang bel, semua layar otomatis menampilkan pemenang.</p>
+        <div id="screenList" class="screen-list"></div>
+      </section>
+
+      <!-- Info -->
+      <section class="card op-wide">
+        <h2>Terhubung sekarang</h2>
+        <div id="onlineInfo" class="muted"></div>
+        <div class="link-row">
+          <a class="btn btn-soft" href="/" target="_blank" rel="noopener">Halaman awal + QR</a>
+          <a class="btn btn-soft" href="/juri" target="_blank" rel="noopener">Panel juri</a>
+          <a class="btn btn-soft" href="/layar" target="_blank" rel="noopener">Layar 1</a>
+          <a class="btn btn-soft" href="/layar/2" target="_blank" rel="noopener">Layar 2</a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/shared.js"></script>
+  <script src="/operator.js"></script>
+</body>
+</html>

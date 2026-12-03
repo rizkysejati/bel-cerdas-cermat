@@ -10,6 +10,7 @@
   function render() {
     $('#address').textContent = base;
 
+    Bel.applyEvent(info);
     const grid = $('#teamGrid');
     grid.textContent = '';
     info.teams.forEach((t) => {

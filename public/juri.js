@@ -1,10 +1,12 @@
-/* juri.js - panel juri sederhana (tanpa PIN, PIN menyusul di Tahap 2) */
+/* juri.js - panel juri: login PIN, tombol mengikuti izin dari operator */
 (function () {
   'use strict';
-  const { $, fmtReaction, BelAudio, BelSocket, paintConnection } = Bel;
+  const { $, fmtReaction, BelAudio, BelSocket, paintConnection, auth, applyEvent, inkFor } = Bel;
 
   let st = null;
   let sock = null;
+  let role = null;       // 'juri' atau 'operator' setelah berhasil masuk
+  let deniedTimer = null;
 
   BelAudio.autoUnlock();
   BelAudio.bindMuteButton($('#muteBtn'));
@@ -14,10 +16,40 @@
     $('#audioHint').classList.toggle('hidden', BelAudio.isUnlocked() || BelAudio.isMuted());
   }
 
+  /* ---------- login ---------- */
+  function showLogin(msg) {
+    role = null;
+    $('#app').classList.add('hidden');
+    $('#login').classList.remove('hidden');
+    $('#loginErr').textContent = msg || '';
+    setTimeout(() => $('#pin').focus(), 50);
+  }
+  function showApp() {
+    $('#login').classList.add('hidden');
+    $('#app').classList.remove('hidden');
+  }
+
+  $('#loginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const pin = $('#pin').value.trim();
+    if (!pin) { $('#loginErr').textContent = 'Isi PIN dulu.'; return; }
+    if (!sock.send({ type: 'auth', role: 'juri', pin })) $('#loginErr').textContent = 'Belum tersambung ke server.';
+  });
+  $('#logoutBtn').addEventListener('click', () => { auth.clear('juri'); location.reload(); });
+
+  /* ---------- tampilan ---------- */
+  const perm = (k) => role === 'operator' || !!(st && st.permissions && st.permissions[k]);
+
   function render() {
+    if (!role) return;
     const card = $('#status');
     const toggle = $('#toggleBtn');
     const connected = !!(sock && sock.connected && st);
+
+    document.querySelectorAll('[data-perm]').forEach((el) => el.classList.toggle('hidden', !perm(el.dataset.perm)));
+    const anyControl = perm('reset') || perm('bukaTutup');
+    $('#controls').classList.toggle('hidden', !anyControl);
+    $('#noControls').classList.toggle('hidden', anyControl);
     $('#resetBtn').disabled = !connected;
 
     if (!connected) {
@@ -34,6 +66,7 @@
       const w = st.teams.find((t) => t.id === st.winner);
       card.dataset.mode = 'winner';
       card.style.setProperty('--team', w ? w.color : '#ffd34e');
+      card.style.setProperty('--on-team', inkFor(w ? w.color : '#ffd34e'));
       $('#statusKicker').textContent = 'Pemenang bel';
       $('#statusMain').textContent = w ? w.name.toUpperCase() : 'REGU ' + st.winner;
       $('#statusSub').textContent = st.reactionMs != null
@@ -62,8 +95,9 @@
     const list = $('#teamList');
     list.textContent = '';
     st.teams.forEach((t) => {
+      const falsed = st.falsed && st.falsed.includes(t.id);
       const row = document.createElement('div');
-      row.className = 'team-row' + (st.winner === t.id ? ' is-winner' : '') + (st.winner && st.winner !== t.id ? ' is-locked' : '');
+      row.className = 'team-row' + (st.winner === t.id ? ' is-winner' : '') + (st.winner && st.winner !== t.id ? ' is-locked' : '') + (falsed ? ' is-falsed' : '');
       row.style.setProperty('--team', t.color);
 
       const swatch = document.createElement('span');
@@ -73,7 +107,7 @@
       name.textContent = t.name;
       const tag = document.createElement('span');
       tag.className = 'tag';
-      tag.textContent = st.winner === t.id ? '🏆 MENANG' : st.winner ? 'Terkunci' : st.open ? 'Siap' : 'Menunggu';
+      tag.textContent = st.winner === t.id ? '🏆 MENANG' : falsed ? '⛔ Salah start' : st.winner ? 'Terkunci' : st.open ? 'Siap' : 'Menunggu';
       const conn = document.createElement('span');
       conn.className = 'team-conn ' + (t.connected ? 'on' : 'off');
       conn.textContent = t.connected ? '● HP tersambung' : '○ HP belum tersambung';
@@ -83,14 +117,32 @@
     });
   }
 
+  /* ---------- pesan dari server ---------- */
   function onMessage(msg) {
-    if (msg.type === 'state') { st = msg; render(); }
-    else if (msg.type === 'winner') {
-      BelAudio.ding();
-      const card = $('#status');
-      card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
-    } else if (msg.type === 'reset') {
-      BelAudio.stopSounds();
+    switch (msg.type) {
+      case 'authOk': auth.set('juri', msg.token); break;
+      case 'joined': role = msg.role; $('#pin').value = ''; showApp(); render(); break;
+      case 'authError':
+        if (msg.code === 'badtoken') { auth.clear('juri'); showLogin('Sesi habis. Masukkan PIN lagi.'); }
+        else if (msg.code === 'locked') showLogin('Terlalu banyak PIN salah. Coba lagi dalam ' + msg.seconds + ' detik.');
+        else showLogin('PIN salah. Sisa percobaan: ' + msg.left + '.');
+        break;
+      case 'state': st = msg; applyEvent(msg); render(); break;
+      case 'winner': {
+        BelAudio.ding();
+        const card = $('#status');
+        card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
+        break;
+      }
+      case 'reset': BelAudio.stopSounds(); break;
+      case 'denied': {
+        const d = $('#deniedMsg');
+        d.classList.remove('hidden');
+        clearTimeout(deniedTimer);
+        deniedTimer = setTimeout(() => d.classList.add('hidden'), 3000);
+        break;
+      }
+      default: break;
     }
   }
 
@@ -102,10 +154,17 @@
   });
 
   sock = new BelSocket({
-    onOpen() { sock.send({ type: 'join', role: 'juri' }); },
+    onOpen() {
+      const token = auth.get('juri');
+      if (token) sock.send({ type: 'join', role: 'juri', token });
+      else showLogin('');
+    },
     onMessage,
-    onStatus(s) { paintConnection($('#dot'), $('#connText'), s); render(); },
+    onStatus(s) {
+      paintConnection($('#dot'), $('#connText'), s);
+      paintConnection($('#dotL'), $('#connTextL'), s);
+      render();
+    },
   });
   paintAudioHint();
-  render();
 })();
