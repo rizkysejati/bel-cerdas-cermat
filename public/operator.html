@@ -47,14 +47,22 @@
 
       <div id="undoBar" class="undo-bar op-wide"></div>
 
+      <nav id="tabs" class="tabs op-wide" role="tablist" aria-label="Menu operator">
+        <button type="button" class="tab" data-tab="lomba" role="tab">🎯 <span>Lomba</span></button>
+        <button type="button" class="tab" data-tab="aturan" role="tab">📋 <span>Aturan</span></button>
+        <button type="button" class="tab" data-tab="acara" role="tab">🎨 <span>Acara &amp; Regu</span></button>
+        <button type="button" class="tab" data-tab="layar" role="tab">📺 <span>Layar &amp; Info</span></button>
+        <button type="button" class="tab" data-tab="riwayat" role="tab">📜 <span>Riwayat</span></button>
+      </nav>
+
       <!-- Babak & soal -->
-      <section class="card">
+      <section class="card" data-tab="lomba">
         <h2>Babak &amp; soal</h2>
         <div id="roundPanel"></div>
       </section>
 
       <!-- Timer -->
-      <section class="card">
+      <section class="card" data-tab="lomba">
         <h2>Timer</h2>
         <div id="timerPanel" class="timer-panel"></div>
         <label class="field-label" for="timerSeconds">Durasi bawaan (detik)</label>
@@ -69,14 +77,14 @@
       </section>
 
       <!-- Skor -->
-      <section class="card op-wide">
+      <section class="card op-wide" data-tab="lomba">
         <h2>Skor</h2>
         <div id="scorePanel" class="score-list"></div>
         <button id="opResetScores" class="btn btn-danger btn-mini" type="button">Kosongkan semua skor</button>
       </section>
 
       <!-- Aturan skor -->
-      <section class="card">
+      <section class="card" data-tab="aturan">
         <h2>Aturan skor</h2>
         <p class="muted small">Isi besar poin (angka positif). Salah dan rebutan salah otomatis mengurangi.</p>
         <div class="rules-grid">
@@ -90,7 +98,7 @@
       </section>
 
       <!-- Suara -->
-      <section class="card">
+      <section class="card" data-tab="aturan">
         <h2>Suara pemenang</h2>
         <div class="row">
           <select id="soundPack" class="select" aria-label="Paket suara">
@@ -104,7 +112,7 @@
       </section>
 
       <!-- Riwayat -->
-      <section class="card op-wide">
+      <section class="card op-wide" data-tab="riwayat">
         <h2>Riwayat kejadian</h2>
         <div class="row-wrap">
           <button id="dlLog" class="btn btn-soft btn-mini" type="button">⬇ Riwayat (CSV)</button>
@@ -115,7 +123,7 @@
       </section>
 
       <!-- Acara -->
-      <section class="card">
+      <section class="card" data-tab="acara">
         <h2>Acara</h2>
         <label class="field-label" for="eventName">Nama acara</label>
         <div class="row">
@@ -139,7 +147,7 @@
       </section>
 
       <!-- Regu -->
-      <section class="card">
+      <section class="card" data-tab="acara">
         <h2>Regu</h2>
         <label class="field-label" for="teamCount">Jumlah regu aktif</label>
         <select id="teamCount" class="select">
@@ -151,7 +159,7 @@
       </section>
 
       <!-- Opsi lomba -->
-      <section class="card">
+      <section class="card" data-tab="aturan">
         <h2>Opsi lomba</h2>
         <label class="switch-row">
           <input id="optFalse" type="checkbox">
@@ -164,21 +172,21 @@
       </section>
 
       <!-- Izin juri -->
-      <section class="card">
+      <section class="card" data-tab="aturan">
         <h2>Izin juri</h2>
         <p class="muted small">Centang fitur yang boleh dipakai juri. Yang tidak dicentang disembunyikan di panel juri.</p>
         <div id="permList" class="perm-list"></div>
       </section>
 
       <!-- Layar -->
-      <section class="card">
+      <section class="card" data-tab="layar">
         <h2>Layar penonton</h2>
         <p class="muted small">Tiap layar membuka alamat sendiri (<b>/layar</b>, <b>/layar/2</b>, ...). Tampilannya diatur di sini. Saat ada pemenang bel, semua layar otomatis menampilkan pemenang.</p>
         <div id="screenList" class="screen-list"></div>
       </section>
 
       <!-- Info -->
-      <section class="card op-wide">
+      <section class="card op-wide" data-tab="layar">
         <h2>Terhubung sekarang</h2>
         <div id="onlineInfo" class="muted"></div>
         <div class="link-row">
@@ -194,6 +202,7 @@
 
   <script src="/shared.js"></script>
   <script src="/panels.js"></script>
+  <script src="/tabs.js"></script>
   <script src="/operator.js"></script>
 </body>
 </html>

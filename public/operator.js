@@ -191,7 +191,7 @@
   $('#opToggle').addEventListener('click', () => { if (st) sock.send({ type: st.open ? 'lock' : 'unlock' }); });
   $('#opReset').addEventListener('click', () => sock.send({ type: 'reset' }));
   $('#opResetAll').addEventListener('click', () => {
-    if (confirm('Reset semua? Pemenang, salah start, dan skor akan dikosongkan.')) sock.send({ type: 'resetAll' });
+    Bel.dialog.confirm({ icon: '⚠️', title: 'Reset semua?', text: 'Pemenang, salah start, timer, skor, dan nomor soal akan dikosongkan. Masih bisa diurungkan.', okText: 'Ya, reset semua', danger: true }).then((y) => { if (y) sock.send({ type: 'resetAll' }); });
   });
 
   $('#eventName').addEventListener('input', () => { dirtyEvent = true; });
@@ -229,7 +229,7 @@
   $('#timerSeconds').addEventListener('input', () => { dirtySeconds = true; });
   $('#saveTimerSeconds').addEventListener('click', () => {
     const v = Number($('#timerSeconds').value);
-    if (!Number.isInteger(v) || v < 5 || v > 3600) { alert('Durasi timer 5 - 3600 detik.'); return; }
+    if (!Number.isInteger(v) || v < 5 || v > 3600) { Bel.dialog.alert({ title: 'Durasi tidak valid', text: 'Isi durasi timer 5 sampai 3600 detik.' }); return; }
     sock.send({ type: 'setSettings', timerSeconds: v });
     dirtySeconds = false;
   });
@@ -237,7 +237,7 @@
   $('#soundPack').addEventListener('change', (e) => sock.send({ type: 'setSettings', soundPack: e.target.value }));
   $('#soundTest').addEventListener('click', () => { BelAudio.unlock(); BelAudio.winner($('#soundPack').value); });
   $('#opResetScores').addEventListener('click', () => {
-    if (confirm('Kosongkan semua skor? (Masih bisa diurungkan.)')) sock.send({ type: 'resetScores' });
+    Bel.dialog.confirm({ icon: '🧹', title: 'Kosongkan semua skor?', text: 'Semua regu kembali ke 0. Masih bisa diurungkan.', okText: 'Ya, kosongkan', danger: true }).then((y) => { if (y) sock.send({ type: 'resetScores' }); });
   });
 
   $('#optFalse').addEventListener('change', (e) => sock.send({ type: 'setSettings', falseStart: e.target.checked }));

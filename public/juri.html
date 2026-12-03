@@ -50,27 +50,34 @@
 
       <div id="undoBar" class="undo-bar"></div>
 
-      <section class="card">
+      <nav id="tabs" class="tabs" role="tablist" aria-label="Menu juri">
+        <button type="button" class="tab" data-tab="skor" role="tab">🏆 <span>Skor</span></button>
+        <button type="button" class="tab" data-tab="soal" role="tab">⏱ <span>Soal &amp; Timer</span></button>
+        <button type="button" class="tab" data-tab="regu" role="tab">👥 <span>Regu</span></button>
+        <button type="button" class="tab" data-tab="riwayat" role="tab">📜 <span>Riwayat</span></button>
+      </nav>
+
+      <section class="card" data-tab="regu">
         <h2>Regu</h2>
         <div id="teamList" class="team-list"></div>
       </section>
 
-      <section class="card">
+      <section class="card" data-tab="soal">
         <h2>Babak &amp; soal</h2>
         <div id="roundPanel"></div>
       </section>
 
-      <section class="card">
+      <section class="card" data-tab="skor">
         <h2>Skor</h2>
         <div id="scorePanel" class="score-list"></div>
       </section>
 
-      <section class="card">
+      <section class="card" data-tab="soal">
         <h2>Timer</h2>
         <div id="timerPanel" class="timer-panel"></div>
       </section>
 
-      <section class="card">
+      <section class="card" data-tab="riwayat">
         <h2>Riwayat</h2>
         <div class="row-wrap">
           <button id="dlLog" class="btn btn-soft btn-mini" type="button">⬇ Riwayat (CSV)</button>
@@ -85,6 +92,7 @@
 
   <script src="/shared.js"></script>
   <script src="/panels.js"></script>
+  <script src="/tabs.js"></script>
   <script src="/juri.js"></script>
 </body>
 </html>

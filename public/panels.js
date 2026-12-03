@@ -93,13 +93,10 @@
           if (manual) {
             const m = el('div', 'score-manual');
             [[-5, '−5'], [-1, '−1'], [1, '+1'], [5, '+5']].forEach(([d, label]) => m.appendChild(btn(label, 'btn-soft btn-mini', () => send({ type: 'adjustScore', team: t.id, delta: d }))));
-            m.appendChild(btn('✎ Isi angka', 'btn-soft btn-mini', () => {
+            m.appendChild(btn('✎ Isi angka', 'btn-soft btn-mini', async () => {
               const cur = (st.scores && st.scores[t.id]) || 0;
-              const v = prompt('Skor baru untuk ' + t.name + ':', String(cur));
-              if (v === null) return;
-              const n = Number(v.trim().replace(',', '.'));
-              if (v.trim() === '' || !Number.isInteger(n)) { alert('Isi dengan bilangan bulat, contoh: 40'); return; }
-              send({ type: 'setScore', team: t.id, value: n });
+              const n = await Bel.dialog.number({ title: 'Skor ' + t.name, text: 'Ketik skor baru (bilangan bulat).', value: cur, icon: '✎' });
+              if (n !== null) send({ type: 'setScore', team: t.id, value: n });
             }));
             row.appendChild(m);
           }
@@ -240,14 +237,14 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      } catch (e) { alert('Gagal mengunduh. Coba lagi, atau pastikan Anda masih login.'); }
+      } catch (e) { Bel.dialog.alert({ title: 'Gagal mengunduh', text: 'Coba lagi, atau pastikan Anda masih login.' }); }
     }
     const dl = $('#dlLog'); if (dl) dl.addEventListener('click', () => download('/api/riwayat.csv', 'riwayat-lomba.csv'));
     const ds = $('#dlScore'); if (ds) ds.addEventListener('click', () => download('/api/skor.csv', 'skor-akhir.csv'));
 
     /* ---------- tombol pintas ---------- */
     document.addEventListener('keydown', (e) => {
-      if (!st || e.altKey || e.metaKey) return;
+      if (!st || e.altKey || e.metaKey || document.querySelector('.dlg-back')) return;
       const tag = (e.target && e.target.tagName) || '';
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag) || (e.target && e.target.isContentEditable)) return;
       const k = e.key.toLowerCase();

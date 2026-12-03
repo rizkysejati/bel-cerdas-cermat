@@ -371,5 +371,70 @@
   }
   const BABAK_LABEL = { penyisihan: 'Penyisihan', semifinal: 'Semifinal', final: 'Final' };
 
-  window.Bel = { clock, fmtClock, BABAK_LABEL, $, store, getDeviceId, fmtReaction, BelAudio, BelSocket, paintConnection, auth, applyEvent, inkFor };
+  /* ---------- dialog cantik (pengganti prompt / confirm / alert bawaan browser) ---------- */
+  const dialog = (function () {
+    function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function open(o) {
+      return new Promise((resolve) => {
+        const prevFocus = document.activeElement;
+        const back = mk('div', 'dlg-back');
+        const box = mk('div', 'dlg');
+        box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+        if (o.icon) box.appendChild(mk('div', 'dlg-icon', o.icon));
+        box.appendChild(mk('h3', 'dlg-title', o.title || ''));
+        if (o.text) box.appendChild(mk('p', 'dlg-text', o.text));
+        let input = null;
+        const err = mk('div', 'dlg-err');
+        if (o.input) {
+          input = mk('input', 'dlg-input');
+          input.type = 'number'; input.inputMode = 'numeric'; input.step = '1';
+          input.value = o.value != null ? String(o.value) : '';
+          if (o.min != null) input.min = o.min;
+          if (o.max != null) input.max = o.max;
+          box.append(input, err);
+        }
+        const row = mk('div', 'dlg-actions');
+        const cancel = mk('button', 'btn btn-soft', o.cancelText === null ? '' : (o.cancelText || 'Batal')); cancel.type = 'button';
+        const okb = mk('button', 'btn ' + (o.danger ? 'btn-danger' : 'btn-primary'), o.okText || 'OK'); okb.type = 'button';
+        if (o.cancelText !== null) row.appendChild(cancel);
+        row.appendChild(okb); box.appendChild(row);
+        back.appendChild(box); document.body.appendChild(back);
+        function close(val) {
+          document.removeEventListener('keydown', onKey, true);
+          back.classList.add('out');
+          setTimeout(() => back.remove(), 150);
+          if (prevFocus && prevFocus.focus) { try { prevFocus.focus({ preventScroll: true }); } catch (e) { /* abaikan */ } }
+          resolve(val);
+        }
+        function submit() {
+          if (!input) return close(true);
+          const raw = input.value.trim();
+          const n = Number(raw);
+          if (raw === '' || !Number.isInteger(n)) { err.textContent = o.errText || 'Isi dengan bilangan bulat, contoh: 40'; input.classList.add('bad'); input.focus(); return; }
+          if ((o.min != null && n < o.min) || (o.max != null && n > o.max)) { err.textContent = 'Isi angka ' + o.min + ' sampai ' + o.max + '.'; input.classList.add('bad'); input.focus(); return; }
+          close(n);
+        }
+        function onKey(e) {
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(o.input ? null : false); }
+          else if (e.key === 'Enter' && document.activeElement !== cancel) { e.preventDefault(); e.stopPropagation(); submit(); }
+        }
+        document.addEventListener('keydown', onKey, true);
+        back.addEventListener('mousedown', (e) => { if (e.target === back) close(o.input ? null : false); });
+        cancel.addEventListener('click', () => close(o.input ? null : false));
+        okb.addEventListener('click', submit);
+        if (input) { input.addEventListener('input', () => { err.textContent = ''; input.classList.remove('bad'); }); input.focus(); input.select(); }
+        else okb.focus();
+      });
+    }
+    return {
+      // minta angka bulat -> Promise<number|null>
+      number: (o) => open(Object.assign({ input: true, okText: 'Simpan' }, o)),
+      // konfirmasi -> Promise<boolean>
+      confirm: (o) => open(Object.assign({ okText: 'Ya' }, o)),
+      // pemberitahuan -> Promise<true>
+      alert: (o) => open(Object.assign({ cancelText: null, okText: 'Mengerti', icon: '⚠️' }, o)),
+    };
+  })();
+
+  window.Bel = { dialog, clock, fmtClock, BABAK_LABEL, $, store, getDeviceId, fmtReaction, BelAudio, BelSocket, paintConnection, auth, applyEvent, inkFor };
 })();
