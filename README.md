@@ -1,97 +1,100 @@
 # 🔔 Bel Cerdas Cermat
 
-Aplikasi bel untuk lomba cerdas cermat / OSN. Satu laptop menjalankan server, lalu HP peserta, laptop juri, dan proyektor membuka alamat laptop itu lewat browser. **Regu yang menekan bel paling dulu menang**, tombol regu lain langsung terkunci.
+Aplikasi bel (buzzer) untuk lomba cerdas cermat / OSN. Jalan **offline** di jaringan lokal (WiFi / hotspot HP), tanpa internet. Setiap regu memakai HP sebagai tombol bel, **server yang menentukan pemenang** berdasarkan urutan pesan yang tiba lebih dulu.
 
-Jalan **offline** di jaringan lokal (WiFi / hotspot), tanpa internet dan tanpa `npm install`.
+## Fitur
+- Bel per regu (3-6 regu) + suara pemenang (buzzer / bel / sirine) + false start
+- Skor per regu: tombol cepat Benar / Salah / Rebutan, tambah-kurang manual, aturan skor bisa diatur
+- Babak (penyisihan, semifinal, final) dan nomor soal
+- Timer hitung mundur (bunyi saat habis, bisa otomatis jalan setelah ada pemenang)
+- Layar penonton (proyektor) + halaman `/skor` untuk HP penonton
+- Riwayat kejadian + unduh CSV, urungkan (undo), tombol pintas
+- Semua tersimpan otomatis di `data/` (aman kalau server mati mendadak)
 
-> Status: **Tahap 1 (inti bel)** dan **Tahap 2 (PIN, operator, izin juri, layar penonton, false start)** selesai. Tahap 3 (skor, timer, log, ekspor) menyusul. README lengkap akan ditulis di akhir Tahap 3.
-
-## Fitur Tahap 1
-
-- Halaman awal dengan alamat IP laptop dan QR code tiap regu (3 regu: A, B, C)
-- Bel besar di HP peserta (`/regu/A`, `/regu/B`, `/regu/C`) dengan status SIAP / TERKUNCI / MENANG / BEL DITUTUP
-- Getar, bunyi, indikator koneksi + ping, sambung ulang otomatis, satu HP satu regu
-- Panel juri sederhana (`/juri`): RESET, BUKA/TUTUP BEL, lihat pemenang
-- Pemenang ditentukan **server** berdasarkan urutan pesan tiba, bukan jam HP
-- Status tersimpan otomatis ke `data/state.json`
-- Suara pemenang dari `public/sounds/buzzer.mp3`
-
-## Fitur Tahap 2
-
-- **PIN** terpisah untuk operator dan juri (diatur di `config.json`)
-- **/operator**: nama acara, logo, tema warna, jumlah regu 3-6, nama dan warna regu, reset semua, mode tes
-- **Izin juri**: operator mencentang fitur yang boleh dipakai juri; yang tidak dicentang disembunyikan (dan ditolak server). Boleh lebih dari satu juri
-- **/layar** (dan `/layar/2`, `/layar/3`, ...): layar penonton tanpa kontrol, layar penuh, mode kontras tinggi. Tampilan tiap layar dipilih operator: papan skor, pemenang bel, timer besar, atau gabungan. Saat ada pemenang, semua layar otomatis menampilkan pemenang
-- **False start** (opsional): menekan sebelum bel dibuka mengunci regu itu sampai ronde di-reset
-- Papan skor dan timer di layar sudah ada tempatnya, tetapi isinya (skor/timer) baru bisa diatur di Tahap 3
-
-## PIN dan cara mengganti
-
-Saat server pertama kali dijalankan, file `config.json` dibuat otomatis:
-
-```json
-{
-  "operatorPin": "1234",
-  "juriPin": "5678"
-}
+## Arsitektur singkat
 ```
+HP regu / juri / operator / layar  <--WebSocket-->  server.js (Node.js)  -->  data/state.json, data/log.json
+```
+- `server.js`: server HTTP + WebSocket tanpa library tambahan (tidak perlu `npm install` yang berat).
+- `public/`: halaman web (HTML/CSS/JS biasa). `shared.js` = koneksi & suara, `panels.js` = panel skor/timer/riwayat.
+- `config.json`: PIN (dibuat otomatis, tidak ikut GitHub).
 
-Untuk mengganti PIN: buka `config.json` dengan Notepad, ubah angkanya (4-12 huruf/angka, dalam tanda kutip), simpan, lalu **jalankan ulang server** (Ctrl+C, lalu `node server.js`). `config.json` tidak ikut diunggah ke GitHub.
+## Halaman dan hak akses
+| Halaman | Alamat | PIN | Fungsi |
+|---|---|---|---|
+| Awal + QR | `/` | - | Alamat server dan QR tiap regu |
+| Regu | `/regu/A` | - | Tombol bel |
+| Layar | `/layar`, `/layar/2`... | - | Tampilan proyektor (hanya melihat) |
+| Skor penonton | `/skor` | - | Skor di HP penonton (hanya melihat) |
+| Juri | `/juri` | PIN juri | Sesuai izin dari operator |
+| Operator | `/operator` | PIN operator | Semua fitur + pengaturan |
 
-Setelah 5 kali salah PIN, perangkat itu dikunci 30 detik. Login berlaku 12 jam atau sampai server dimatikan.
-
-## Hak akses
-
-| Halaman | Perlu PIN | Bisa apa |
+| Fitur | Operator | Juri |
 |---|---|---|
-| `/regu/A` ... | tidak | menekan bel regunya |
-| `/layar` | tidak | hanya melihat |
-| `/juri` | PIN juri | buka/tutup bel dan reset ronde (sesuai izin dari operator) |
-| `/operator` | PIN operator | semuanya, termasuk mengatur izin juri dan layar |
+| Buka/tutup bel | ✔ | izin `bukaTutup` |
+| Reset ronde | ✔ | izin `reset` |
+| Tombol Benar/Salah/Rebutan | ✔ | izin `benarSalah` |
+| Ubah skor manual | ✔ | izin `skor` |
+| Timer | ✔ | izin `timer` |
+| Ganti soal | ✔ | izin `soal` |
+| Ganti babak | ✔ | ✘ |
+| Riwayat + CSV | ✔ | izin `riwayat` |
+| Aturan skor, suara, regu, tema, logo, izin, reset semua | ✔ | ✘ |
 
-## Cara menjalankan
+Izin juri diatur operator di kartu **Izin juri**. Penonton dan layar tidak bisa mengubah apa pun.
 
-1. Pasang [Node.js](https://nodejs.org) (versi LTS, minimal 16).
-2. Buka terminal di folder proyek ini, lalu jalankan:
-   ```
-   node server.js
-   ```
-3. Terminal menampilkan alamat seperti `http://192.168.1.5:3000/`. Buka alamat itu di laptop.
-4. HP peserta scan QR regunya. Laptop juri membuka `/juri`.
-
-Semua perangkat harus tersambung ke WiFi atau hotspot yang sama.
-
-Untuk memakai port lain: `PORT=3001 node server.js` (Windows PowerShell: `$env:PORT=3001; node server.js`).
-
-## Cara tes cepat di satu laptop
-
-1. Buka `localhost:3000/regu/A`, `/regu/B`, `/regu/C`, dan `/juri` di tab terpisah.
-2. Di tab juri klik **BUKA BEL**, lalu klik bel di salah satu tab regu.
-3. Regu itu MENANG, regu lain TERKUNCI. Klik **RESET** untuk ronde berikutnya.
-4. Buka `localhost:3000/operator` (PIN `1234`) dan `localhost:3000/layar` untuk mencoba Tahap 2.
-
-## Struktur proyek
-
+## Instalasi
+1. Pasang **Node.js** (versi 18 ke atas) dari https://nodejs.org lalu cek: `node -v`
+2. Buka terminal di folder proyek, lalu:
 ```
-server.js            server HTTP + WebSocket (tanpa library luar)
-package.json
-config.json          PIN operator dan juri (dibuat otomatis, tidak masuk Git)
-data/state.json      status tersimpan (dibuat otomatis, tidak masuk Git)
-data/logo.*          logo acara yang diunggah operator
-public/
-  index.html/.js     halaman awal: IP + QR
-  team.html/.js      bel di HP peserta
-  juri.html/.js      panel juri (login PIN)
-  operator.html/.js  panel operator (login PIN)
-  layar.html/.js     layar penonton
-  shared.js          koneksi WebSocket, suara, pengaturan kecil
-  qr.js              pembuat QR code (tanpa internet)
-  style.css          tampilan
-  sounds/buzzer.mp3  suara pemenang
+npm install
+node server.js
 ```
+(`npm install` aman dijalankan; proyek ini tidak punya dependensi. `npm start` juga bisa.)
+
+## Mencari IP laptop dan menyambungkan HP
+1. Satu jaringan: laptop dan semua HP harus di WiFi yang sama, atau HP-HP tersambung ke **hotspot** laptop/HP panitia.
+2. Jalankan server: alamat seperti `http://192.168.1.10:3000` tampil di terminal.
+3. Buka alamat itu di laptop, lalu peserta **scan QR** sesuai regu masing-masing.
+4. Jika IP tidak muncul: Windows `ipconfig` (cari IPv4), Mac `ipconfig getifaddr en0`.
+
+## Firewall
+- **Windows**: saat pertama kali muncul jendela "Windows Defender Firewall", centang **Private networks** lalu *Allow access*. Jika terlewat: Windows Security → Firewall → *Allow an app* → pilih Node.js.
+- **Mac**: System Settings → Network → Firewall → izinkan *node* menerima koneksi masuk.
+- Jaringan WiFi dicap "Public" di Windows sering memblokir; ubah ke **Private**.
+
+## PIN bawaan dan cara mengganti
+Saat pertama dijalankan dibuat `config.json`:
+```
+{ "operatorPin": "1234", "juriPin": "5678" }
+```
+Ganti dengan 4-12 huruf/angka, simpan, lalu jalankan ulang server. **Ganti sebelum lomba.** 5 kali salah PIN = terkunci 30 detik.
+
+## Alur lomba
+`RESET` → `BUKA BEL` → regu menekan → pemenang → beri nilai (Benar/Salah) → `Soal berikutnya` → `RESET`.
+Tombol pintas (juri/operator): **Spasi** reset ronde · **L** buka/tutup bel · **U** atau **Ctrl+Z** urungkan.
+
+## Riwayat dan CSV
+Semua aksi tercatat (waktu, babak, soal, aksi, pelaku). Unduh lewat tombol **Riwayat (CSV)** dan **Skor akhir (CSV)**. Pemisah memakai titik koma (`;`) dan ada BOM, jadi langsung rapi di Excel Indonesia.
 
 ## Masalah umum
+- **HP tidak bisa membuka alamat**: cek satu WiFi yang sama, firewall (di atas), jangan pakai `localhost` di HP, dan matikan "client isolation / AP isolation" di router (WiFi sekolah sering menyalakannya; pakai hotspot HP saja).
+- **Suara tidak bunyi di iPhone**: ketuk layar sekali dulu, pastikan tombol silent/mute fisik mati dan tombol suara di halaman tidak "mati". Safari butuh sentuhan pertama untuk mengaktifkan audio.
+- **Suara tidak bunyi di layar/laptop**: klik halaman sekali; cek volume.
+- **Regu "dipakai di perangkat lain"**: satu regu hanya satu HP. Tutup halaman di HP lama atau pilih ambil alih.
+- **Port 3000 terpakai**: `PORT=3001 node server.js` (Mac) atau `$env:PORT=3001; node server.js` (PowerShell).
+- **Skor/tombol juri hilang**: operator belum mencentang izinnya di kartu *Izin juri*.
 
-- **HP tidak bisa membuka alamat:** pastikan HP dan laptop di WiFi yang sama, dan izinkan Node.js di firewall laptop saat diminta.
-- **Suara tidak bunyi:** ketuk layar satu kali dulu (aturan browser, terutama di iPhone), dan cek tombol mute.
-- **Port sudah dipakai:** jalankan dengan port lain (lihat di atas).
+## Rencana sambungan Arduino (belum dibuat)
+Server sudah menyisakan titik sambung: perangkat keras (Arduino/ESP) bisa dijembatani lewat skrip kecil di laptop yang membaca port serial lalu terhubung ke WebSocket `/ws`, kirim `{"type":"join","role":"bridge","pin":"..."}` lalu setiap tombol fisik mengirim `{"type":"press","team":"A","source":"hardware"}`. Server tetap menentukan pemenang dari urutan tiba, sehingga logikanya sama dengan HP. Untuk versi nirkabel (ESP-NOW), satu ESP penerima dicolok ke laptop sebagai jembatan serial. Peran `bridge` belum aktif; ini baru rancangan.
+
+## Online (opsional)
+Aplikasi ini memakai server Node.js dengan WebSocket, jadi **tidak cocok untuk Vercel** biasa. Untuk online perlu layanan yang mendukung server Node terus-menerus (mis. Render, Railway, Fly.io) dan sebaiknya HTTPS. Untuk lomba, mode offline lebih stabil.
+
+## Git
+```
+git add .
+git commit -m "pesan"
+git push
+```
+`config.json`, `data/state.json`, `data/log.json`, dan logo tidak ikut ke GitHub.

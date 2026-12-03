@@ -1,10 +1,17 @@
 'use strict';
 /**
- * BEL CERDAS CERMAT - server (Tahap 2)
+ * BEL CERDAS CERMAT - server (Tahap 3)
  * - Server HTTP untuk file statis + WebSocket (ditulis sendiri, tanpa library,
  *   jadi TIDAK perlu "npm install" dan aman dipakai tanpa internet).
  * - Server adalah penentu pemenang: siapa pesan "press"-nya tiba lebih dulu di server.
  * - Tahap 2: PIN (config.json), operator, izin juri, layar penonton, false start, logo.
+ * - Tahap 3: skor, babak & soal, timer, riwayat + CSV, undo, paket suara, /skor.
+ *
+ * TITIK SAMBUNG ARDUINO (disiapkan, BELUM dikerjakan) - lihat README bagian "Rencana Arduino":
+ *   Jembatan serial (skrip kecil di laptop) nanti membuka WebSocket ke /ws lalu mengirim
+ *     {type:'join', role:'bridge', pin:'<bridgePin>'}   <- peran 'bridge' belum ada di server
+ *     {type:'press', team:'A', source:'hardware'}      <- tombol fisik masuk sebagai regu
+ *   Server tinggal menambah peran 'bridge' di handleJoin() dan mengizinkan 'press' dari peran itu.
  */
 const http = require('http');
 const fs = require('fs');
@@ -16,6 +23,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const STATE_FILE = process.env.STATE_FILE || path.join(__dirname, 'data', 'state.json');
 const DATA_DIR = path.dirname(STATE_FILE);
+const LOG_FILE = path.join(DATA_DIR, 'log.json');
 const CONFIG_FILE = process.env.CONFIG_FILE || path.join(__dirname, 'config.json');
 const MAX_TEAMS = 6;
 const MIN_TEAMS = 3;
@@ -26,6 +34,8 @@ const MAX_LOGO_BYTES = 1.5 * 1024 * 1024;
 const SESSION_MS = 12 * 60 * 60 * 1000; // login berlaku 12 jam
 const MAX_PIN_FAILS = 5;
 const PIN_LOCK_MS = 30 * 1000;
+const MAX_LOG = 3000;
+const MAX_UNDO = 30;
 
 /* ------------------------------------------------------------------ */
 /* KONFIGURASI PIN (config.json)                                       */
@@ -70,12 +80,18 @@ const DEFAULT_TEAMS = [
 const THEMES = ['pastel', 'laut', 'hutan', 'senja', 'permen'];
 const VIEWS = ['skor', 'pemenang', 'timer', 'gabungan'];
 const PERM_KEYS = ['bukaTutup', 'reset', 'skor', 'timer', 'soal', 'benarSalah', 'riwayat'];
-const DEFAULT_PERMS = { bukaTutup: true, reset: true, skor: false, timer: false, soal: false, benarSalah: false, riwayat: false };
+const DEFAULT_PERMS = { bukaTutup: true, reset: true, skor: true, timer: true, soal: true, benarSalah: true, riwayat: false };
 const LOGO_EXT = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
+const BABAK = ['penyisihan', 'semifinal', 'final'];
+const BABAK_LABEL = { penyisihan: 'Penyisihan', semifinal: 'Semifinal', final: 'Final' };
+const SOUND_PACKS = ['buzzer', 'bel', 'sirine'];
+const RULE_KEYS = ['correct', 'wrong', 'stealCorrect', 'stealWrong'];
+const DEFAULT_RULES = { correct: 10, wrong: 5, stealCorrect: 15, stealWrong: 5 }; // besar poin (salah = dikurangi)
+const TIMER_STATES = ['idle', 'running', 'paused', 'finished'];
 
 function defaultState() {
   return {
-    version: 2,
+    version: 3,
     eventName: 'Lomba Cerdas Cermat',
     theme: 'pastel',
     teamCount: MIN_TEAMS,
@@ -83,19 +99,27 @@ function defaultState() {
     permissions: { ...DEFAULT_PERMS },
     falseStart: false,   // menekan sebelum bel dibuka = terkunci pada ronde itu
     testMode: false,
+    soundPack: 'buzzer', // suara pemenang: buzzer (mp3) | bel | sirine
+    autoTimer: false,    // timer mulai otomatis setelah ada pemenang bel
     screens: {},         // {"1":"skor","2":"timer"} tampilan tiap layar penonton
     logoFile: null,      // 'png' | 'jpg' | 'webp'
     logoVer: 0,
+    babak: 'penyisihan',
+    soal: 1,
+    rules: { ...DEFAULT_RULES },
+    timer: { seconds: 30, state: 'idle', endsAt: null, remainingMs: 30000 },
     open: false,         // bel dibuka?
     winner: null,        // id regu pemenang atau null
     winnerTime: null,
     reactionMs: null,
     openedAt: null,
     falsed: [],          // regu yang salah start pada ronde ini
-    scores: Object.fromEntries(DEFAULT_TEAMS.map((t) => [t.id, 0])), // dipakai penuh di Tahap 3
+    scores: Object.fromEntries(DEFAULT_TEAMS.map((t) => [t.id, 0])),
     roundId: 1,
   };
 }
+
+const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 
 function loadState() {
   const s = defaultState();
@@ -115,8 +139,34 @@ function loadState() {
     if (raw.permissions && typeof raw.permissions === 'object') {
       PERM_KEYS.forEach((k) => { if (typeof raw.permissions[k] === 'boolean') s.permissions[k] = raw.permissions[k]; });
     }
+    if ((raw.version || 1) < 3) { // data Tahap 2: fitur skor/timer/soal baru ada di Tahap 3, aktifkan untuk juri
+      ['skor', 'timer', 'soal', 'benarSalah'].forEach((k) => { s.permissions[k] = true; });
+    }
     s.falseStart = raw.falseStart === true;
     s.testMode = raw.testMode === true;
+    s.autoTimer = raw.autoTimer === true;
+    if (SOUND_PACKS.includes(raw.soundPack)) s.soundPack = raw.soundPack;
+    if (BABAK.includes(raw.babak)) s.babak = raw.babak;
+    if (isInt(raw.soal, 1, 999)) s.soal = raw.soal;
+    if (raw.rules && typeof raw.rules === 'object') {
+      RULE_KEYS.forEach((k) => { if (isInt(raw.rules[k], 0, 1000)) s.rules[k] = raw.rules[k]; });
+    }
+    if (raw.timer && typeof raw.timer === 'object') {
+      const t = raw.timer;
+      if (isInt(t.seconds, 5, 3600)) s.timer.seconds = t.seconds;
+      s.timer.remainingMs = s.timer.seconds * 1000;
+      if (TIMER_STATES.includes(t.state)) {
+        s.timer.state = t.state;
+        if (t.state === 'running') {
+          if (Number(t.endsAt) > Date.now()) s.timer.endsAt = Number(t.endsAt);
+          else { s.timer.state = 'finished'; s.timer.remainingMs = 0; }
+        } else if (t.state === 'paused') {
+          s.timer.remainingMs = Math.max(0, Number(t.remainingMs) || 0);
+        } else if (t.state === 'finished') {
+          s.timer.remainingMs = 0;
+        }
+      }
+    }
     if (raw.screens && typeof raw.screens === 'object') {
       Object.entries(raw.screens).forEach(([k, v]) => { if (/^[1-9]$/.test(k) && VIEWS.includes(v)) s.screens[k] = v; });
     }
@@ -125,7 +175,7 @@ function loadState() {
       s.logoVer = Number(raw.logoVer) || 1;
     }
     if (raw.scores && typeof raw.scores === 'object') {
-      DEFAULT_TEAMS.forEach((t) => { if (Number.isFinite(raw.scores[t.id])) s.scores[t.id] = raw.scores[t.id]; });
+      DEFAULT_TEAMS.forEach((t) => { if (Number.isFinite(raw.scores[t.id])) s.scores[t.id] = Math.trunc(raw.scores[t.id]); });
     }
     if (Number.isInteger(raw.roundId) && raw.roundId > 0) s.roundId = raw.roundId;
     s.open = raw.open === true;
@@ -163,6 +213,59 @@ function scheduleSave() {
 }
 
 const activeTeams = () => state.teams.slice(0, state.teamCount);
+const teamName = (id) => { const t = state.teams.find((x) => x.id === id); return t ? t.name : id; };
+const signed = (n) => (n > 0 ? '+' + n : String(n));
+
+/* ------------------------------------------------------------------ */
+/* RIWAYAT (data/log.json)                                             */
+/* ------------------------------------------------------------------ */
+let logEntries = [];
+let logSeq = 0;
+let logTimer = null;
+
+try {
+  const raw = JSON.parse(fs.readFileSync(LOG_FILE, 'utf8'));
+  if (Array.isArray(raw)) {
+    logEntries = raw.filter((e) => e && Number.isFinite(e.t) && typeof e.action === 'string').slice(-MAX_LOG);
+    logSeq = logEntries.reduce((m, e) => Math.max(m, Number(e.n) || 0), 0);
+  }
+} catch (e) { /* belum ada riwayat */ }
+
+function saveLogNow() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = LOG_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(logEntries));
+    fs.renameSync(tmp, LOG_FILE);
+  } catch (e) {
+    console.error('! Gagal menyimpan riwayat:', e.message);
+  }
+}
+function scheduleLogSave() {
+  if (logTimer) return;
+  logTimer = setTimeout(() => { logTimer = null; saveLogNow(); }, 500);
+}
+
+function addLog(action, actor, detail) {
+  const entry = {
+    n: ++logSeq, t: Date.now(), babak: state.babak, soal: state.soal,
+    action, actor: actor || 'Sistem', detail: detail || '',
+  };
+  logEntries.push(entry);
+  if (logEntries.length > MAX_LOG) logEntries.splice(0, logEntries.length - MAX_LOG);
+  scheduleLogSave();
+  for (const c of clients) {
+    if ((c.role === 'juri' || c.role === 'operator') && can(c, 'riwayat')) send(c, { type: 'logAdd', entry });
+  }
+}
+
+function actorOf(client) {
+  if (!client) return 'Sistem';
+  if (client.role === 'operator') return 'Operator';
+  if (client.role === 'juri') return 'Juri';
+  if (client.role === 'team') return teamName(client.team);
+  return 'Sistem';
+}
 
 /* ------------------------------------------------------------------ */
 /* WEBSOCKET MINIMAL (RFC 6455)                                        */
@@ -303,6 +406,70 @@ function getSession(token) {
 }
 
 /* ------------------------------------------------------------------ */
+/* TIMER (server yang memegang waktu; klien hanya menampilkan)         */
+/* ------------------------------------------------------------------ */
+let timerHandle = null;
+
+function armTimer() {
+  clearTimeout(timerHandle);
+  timerHandle = null;
+  const t = state.timer;
+  if (t.state === 'running') {
+    timerHandle = setTimeout(finishTimer, Math.max(0, t.endsAt - Date.now()) + 15);
+  }
+}
+function finishTimer() {
+  const t = state.timer;
+  if (t.state !== 'running') return;
+  t.state = 'finished'; t.remainingMs = 0; t.endsAt = null;
+  timerHandle = null;
+  console.log('Timer habis');
+  broadcast({ type: 'timerEnd' });
+  addLog('timer_habis', 'Sistem', 'Waktu habis');
+  changed();
+}
+function timerStart(seconds, actor) {
+  const t = state.timer;
+  if (isInt(seconds, 5, 3600)) t.seconds = seconds;
+  t.state = 'running';
+  t.remainingMs = t.seconds * 1000;
+  t.endsAt = Date.now() + t.remainingMs;
+  armTimer();
+  addLog('timer_mulai', actor, t.seconds + ' detik');
+}
+function timerReset() {
+  const t = state.timer;
+  clearTimeout(timerHandle);
+  timerHandle = null;
+  t.state = 'idle'; t.endsAt = null; t.remainingMs = t.seconds * 1000;
+}
+armTimer(); // lanjutkan timer yang sedang berjalan saat server dinyalakan ulang
+
+/* ------------------------------------------------------------------ */
+/* UNDO (urungkan aksi terakhir)                                       */
+/* ------------------------------------------------------------------ */
+const undoStack = [];
+
+function snapshot() {
+  return {
+    scores: { ...state.scores }, babak: state.babak, soal: state.soal,
+    winner: state.winner, winnerTime: state.winnerTime, reactionMs: state.reactionMs,
+    open: state.open, openedAt: state.openedAt, falsed: [...state.falsed], roundId: state.roundId,
+  };
+}
+function pushUndo(label, perm, resetTimerOnUndo) {
+  undoStack.push({ label, perm, resetTimerOnUndo: !!resetTimerOnUndo, snap: snapshot() });
+  if (undoStack.length > MAX_UNDO) undoStack.shift();
+}
+function restore(snap) {
+  state.scores = { ...snap.scores };
+  state.babak = snap.babak; state.soal = snap.soal;
+  state.winner = snap.winner; state.winnerTime = snap.winnerTime; state.reactionMs = snap.reactionMs;
+  state.open = snap.open; state.openedAt = snap.openedAt; state.falsed = [...snap.falsed];
+  state.roundId = snap.roundId;
+}
+
+/* ------------------------------------------------------------------ */
 /* LOGIKA BEL                                                          */
 /* ------------------------------------------------------------------ */
 const clients = new Set();
@@ -316,15 +483,18 @@ function broadcast(obj) {
   for (const c of clients) { try { c.ws.send(text); } catch (e) { /* abaikan */ } }
 }
 function onlineInfo() {
-  let juri = 0;
+  let juri = 0, penonton = 0;
   const layar = new Set();
   for (const c of clients) {
     if (c.role === 'juri') juri += 1;
+    if (c.role === 'penonton') penonton += 1;
     if (c.role === 'layar') layar.add(c.screen);
   }
-  return { juri, layar: [...layar].sort() };
+  return { juri, penonton, layar: [...layar].sort() };
 }
 function stateMsg() {
+  const top = undoStack[undoStack.length - 1];
+  const t = state.timer;
   return {
     type: 'state',
     roundId: state.roundId,
@@ -338,12 +508,19 @@ function stateMsg() {
     falsed: state.falsed,
     falseStart: state.falseStart,
     testMode: state.testMode,
+    soundPack: state.soundPack,
+    autoTimer: state.autoTimer,
     permissions: state.permissions,
     screens: state.screens,
     scores: state.scores,
+    rules: state.rules,
+    babak: state.babak,
+    soal: state.soal,
+    timer: { seconds: t.seconds, state: t.state, endsAt: t.endsAt, remainingMs: t.remainingMs },
+    undo: top ? { label: top.label, perm: top.perm } : null,
     teamCount: state.teamCount,
-    teams: activeTeams().map((t) => ({ id: t.id, name: t.name, color: t.color, connected: holders.has(t.id) })),
-    teamsAll: state.teams.map((t) => ({ id: t.id, name: t.name, color: t.color })), // untuk form operator
+    teams: activeTeams().map((x) => ({ id: x.id, name: x.name, color: x.color, connected: holders.has(x.id) })),
+    teamsAll: state.teams.map((x) => ({ id: x.id, name: x.name, color: x.color })), // untuk form operator
     online: onlineInfo(),
     serverTime: Date.now(),
   };
@@ -358,6 +535,7 @@ function clearRound() {
   state.open = false; state.openedAt = null;
   state.falsed = [];
   state.roundId += 1;
+  timerReset();
 }
 
 function handleConnection(ws) {
@@ -376,11 +554,18 @@ function handleConnection(ws) {
     if (client.role === 'team' && holders.get(client.team) === client) {
       holders.delete(client.team);
       broadcastState();
-    } else if (client.role === 'juri' || client.role === 'layar') {
+    } else if (client.role === 'juri' || client.role === 'layar' || client.role === 'penonton') {
       broadcastState();
     }
   };
 }
+
+const SCORE_KINDS = {
+  correct:      { sign: 1,  action: 'benar',         text: 'Benar' },
+  wrong:        { sign: -1, action: 'salah',         text: 'Salah' },
+  stealCorrect: { sign: 1,  action: 'rebutan_benar', text: 'Rebutan benar' },
+  stealWrong:   { sign: -1, action: 'rebutan_salah', text: 'Rebutan salah' },
+};
 
 function handleMessage(client, msg) {
   switch (msg.type) {
@@ -401,6 +586,7 @@ function handleMessage(client, msg) {
         if (state.falseStart && !state.testMode) { // salah start: terkunci sampai ronde di-reset
           state.falsed.push(team.id);
           console.log(`SALAH START: ${team.name}`);
+          addLog('salah_start', team.name, 'menekan sebelum bel dibuka');
           send(client, { type: 'ignored', reason: 'falsestart' });
           broadcast({ type: 'falseStart', team: team.id, name: team.name });
           changed();
@@ -410,19 +596,24 @@ function handleMessage(client, msg) {
         return;
       }
       const now = Date.now();
+      pushUndo('Pemenang ' + team.name, 'reset', true);
       state.winner = team.id;
       state.winnerTime = now;
       state.reactionMs = state.openedAt ? now - state.openedAt : null;
       state.open = false; // regu lain langsung terkunci
       console.log(`[${new Date(now).toLocaleTimeString()}] PEMENANG: ${team.name}` + (state.reactionMs != null ? ` (${state.reactionMs} ms setelah bel dibuka)` : '') + (state.testMode ? ' [MODE TES]' : ''));
+      addLog('menang', team.name, (state.reactionMs != null ? state.reactionMs + ' ms setelah bel dibuka' : 'penekan tercepat') + (state.testMode ? ' [mode tes]' : ''));
       broadcast({ type: 'winner', team: team.id, name: team.name, color: team.color, serverTime: now, reactionMs: state.reactionMs, roundId: state.roundId, test: state.testMode });
+      if (state.autoTimer) timerStart(undefined, 'Sistem');
       changed();
       return;
     }
 
     case 'reset':
       if (!can(client, 'reset')) return denied(client, 'reset');
+      pushUndo('Reset ronde', 'reset');
       clearRound();
+      addLog('reset', actorOf(client), 'ronde ' + state.roundId);
       broadcast({ type: 'reset', roundId: state.roundId });
       console.log('RESET ronde ->', state.roundId);
       changed();
@@ -430,18 +621,135 @@ function handleMessage(client, msg) {
 
     case 'lock':
       if (!can(client, 'bukaTutup')) return denied(client, 'bukaTutup');
+      if (!state.open) return;
+      pushUndo('Tutup bel', 'bukaTutup');
       state.open = false; state.openedAt = null;
+      addLog('bel_tutup', actorOf(client), '');
       console.log('Bel DITUTUP');
       changed();
       return;
 
     case 'unlock':
       if (!can(client, 'bukaTutup')) return denied(client, 'bukaTutup');
-      if (state.winner) return;         // sudah ada pemenang: reset dulu
-      if (!state.open) state.openedAt = Date.now();
+      if (state.winner || state.open) return; // sudah ada pemenang: reset dulu
+      pushUndo('Buka bel', 'bukaTutup');
+      state.openedAt = Date.now();
       state.open = true;
+      addLog('bel_buka', actorOf(client), '');
       console.log('Bel DIBUKA');
       changed();
+      return;
+
+    /* ---------- skor ---------- */
+    case 'score': { // tombol cepat: benar / salah / rebutan
+      if (!can(client, 'benarSalah')) return denied(client, 'benarSalah');
+      const team = activeTeams().find((t) => t.id === msg.team);
+      const kind = SCORE_KINDS[msg.kind];
+      if (!team || !kind) return;
+      const delta = kind.sign * state.rules[msg.kind];
+      pushUndo(`${kind.text} ${team.name} (${signed(delta)})`, 'benarSalah');
+      state.scores[team.id] += delta;
+      addLog(kind.action, actorOf(client), `${team.name} ${signed(delta)} → skor ${state.scores[team.id]}`);
+      changed();
+      return;
+    }
+    case 'adjustScore': { // tambah/kurang manual
+      if (!can(client, 'skor')) return denied(client, 'skor');
+      const team = activeTeams().find((t) => t.id === msg.team);
+      const delta = Number(msg.delta);
+      if (!team || !isInt(delta, -1000, 1000) || delta === 0) return;
+      pushUndo(`Skor ${team.name} (${signed(delta)})`, 'skor');
+      state.scores[team.id] += delta;
+      addLog('skor', actorOf(client), `${team.name} ${signed(delta)} (manual) → skor ${state.scores[team.id]}`);
+      changed();
+      return;
+    }
+    case 'setScore': { // isi skor langsung
+      if (!can(client, 'skor')) return denied(client, 'skor');
+      const team = activeTeams().find((t) => t.id === msg.team);
+      const value = Number(msg.value);
+      if (!team || !isInt(value, -99999, 99999)) return;
+      pushUndo(`Skor ${team.name} jadi ${value}`, 'skor');
+      state.scores[team.id] = value;
+      addLog('skor', actorOf(client), `${team.name} diatur jadi ${value}`);
+      changed();
+      return;
+    }
+
+    /* ---------- babak & soal ---------- */
+    case 'setRound': {
+      if (!can(client, 'soal')) return denied(client, 'soal');
+      let did = '';
+      const prev = snapshot();
+      let nextSoal = state.soal;
+      if (isInt(Number(msg.soalDelta), -999, 999) && msg.soalDelta !== undefined) nextSoal = state.soal + Number(msg.soalDelta);
+      if (msg.soal !== undefined) nextSoal = Number(msg.soal);
+      nextSoal = Math.min(999, Math.max(1, Math.trunc(nextSoal) || 1));
+      const nextBabak = client.role === 'operator' && BABAK.includes(msg.babak) ? msg.babak : state.babak;
+      if (nextSoal === state.soal && nextBabak === state.babak) return;
+      undoStack.push({ label: 'Ganti soal/babak', perm: 'soal', resetTimerOnUndo: false, snap: prev });
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      if (nextBabak !== state.babak) { state.babak = nextBabak; did += 'Babak ' + BABAK_LABEL[nextBabak] + '. '; }
+      if (nextSoal !== state.soal) { state.soal = nextSoal; did += 'Soal ' + nextSoal + '.'; }
+      addLog('soal', actorOf(client), did.trim());
+      changed();
+      return;
+    }
+
+    /* ---------- timer ---------- */
+    case 'startTimer': {
+      if (!can(client, 'timer')) return denied(client, 'timer');
+      const t = state.timer;
+      if (t.state === 'paused' && msg.seconds === undefined) { // lanjutkan
+        t.state = 'running'; t.endsAt = Date.now() + t.remainingMs; armTimer();
+        addLog('timer_lanjut', actorOf(client), '');
+      } else if (t.state === 'running' && msg.seconds === undefined) {
+        return;
+      } else {
+        timerStart(Number(msg.seconds), actorOf(client));
+      }
+      changed();
+      return;
+    }
+    case 'pauseTimer': {
+      if (!can(client, 'timer')) return denied(client, 'timer');
+      const t = state.timer;
+      if (t.state !== 'running') return;
+      t.remainingMs = Math.max(0, t.endsAt - Date.now());
+      t.state = 'paused'; t.endsAt = null;
+      armTimer();
+      addLog('timer_jeda', actorOf(client), Math.ceil(t.remainingMs / 1000) + ' detik tersisa');
+      changed();
+      return;
+    }
+    case 'resetTimer': {
+      if (!can(client, 'timer')) return denied(client, 'timer');
+      timerReset();
+      addLog('timer_ulang', actorOf(client), '');
+      changed();
+      return;
+    }
+
+    /* ---------- urungkan ---------- */
+    case 'undo': {
+      const top = undoStack[undoStack.length - 1];
+      if (!top) return;
+      if (!can(client, top.perm)) return denied(client, top.perm);
+      undoStack.pop();
+      restore(top.snap);
+      if (top.resetTimerOnUndo) timerReset();
+      addLog('undo', actorOf(client), top.label);
+      console.log('UNDO:', top.label);
+      for (const c of clients) if (c.role === 'juri' || c.role === 'operator') send(c, { type: 'undone', label: top.label });
+      changed();
+      return;
+    }
+
+    /* ---------- riwayat ---------- */
+    case 'getLog':
+      if (client.role !== 'juri' && client.role !== 'operator') return;
+      if (!can(client, 'riwayat')) return denied(client, 'riwayat');
+      send(client, { type: 'log', entries: logEntries.slice(-500) });
       return;
 
     default:
@@ -484,6 +792,7 @@ function handleOperator(client, msg) {
         holder.ws.close(4002);
       }
       console.log(`Regu diubah: ${state.teamCount} regu aktif`);
+      addLog('pengaturan', 'Operator', `${state.teamCount} regu aktif`);
       changed();
       return;
     }
@@ -491,13 +800,40 @@ function handleOperator(client, msg) {
       if (msg.permissions && typeof msg.permissions === 'object') {
         PERM_KEYS.forEach((k) => { if (typeof msg.permissions[k] === 'boolean') state.permissions[k] = msg.permissions[k]; });
       }
+      addLog('pengaturan', 'Operator', 'izin juri diubah');
       changed();
       return;
     }
     case 'setSettings': {
-      if (typeof msg.falseStart === 'boolean') state.falseStart = msg.falseStart;
-      if (typeof msg.testMode === 'boolean') state.testMode = msg.testMode;
-      console.log(`Pengaturan: false start ${state.falseStart ? 'AKTIF' : 'mati'}, mode tes ${state.testMode ? 'AKTIF' : 'mati'}`);
+      const notes = [];
+      if (typeof msg.falseStart === 'boolean') { state.falseStart = msg.falseStart; notes.push('false start ' + (msg.falseStart ? 'aktif' : 'mati')); }
+      if (typeof msg.testMode === 'boolean') { state.testMode = msg.testMode; notes.push('mode tes ' + (msg.testMode ? 'aktif' : 'mati')); }
+      if (typeof msg.autoTimer === 'boolean') { state.autoTimer = msg.autoTimer; notes.push('timer otomatis ' + (msg.autoTimer ? 'aktif' : 'mati')); }
+      if (SOUND_PACKS.includes(msg.soundPack)) { state.soundPack = msg.soundPack; notes.push('suara ' + msg.soundPack); }
+      if (isInt(Number(msg.timerSeconds), 5, 3600) && msg.timerSeconds !== undefined) {
+        state.timer.seconds = Number(msg.timerSeconds);
+        if (state.timer.state === 'idle') state.timer.remainingMs = state.timer.seconds * 1000;
+        notes.push('durasi timer ' + state.timer.seconds + ' detik');
+      }
+      if (notes.length) { console.log('Pengaturan: ' + notes.join(', ')); addLog('pengaturan', 'Operator', notes.join(', ')); }
+      changed();
+      return;
+    }
+    case 'setRules': {
+      if (!msg.rules || typeof msg.rules !== 'object') return;
+      const notes = [];
+      RULE_KEYS.forEach((k) => {
+        const v = Number(msg.rules[k]);
+        if (msg.rules[k] !== undefined && isInt(v, 0, 1000)) { state.rules[k] = v; notes.push(`${k}=${v}`); }
+      });
+      if (notes.length) addLog('pengaturan', 'Operator', 'aturan skor: ' + notes.join(', '));
+      changed();
+      return;
+    }
+    case 'resetScores': {
+      pushUndo('Reset semua skor', 'skor');
+      DEFAULT_TEAMS.forEach((t) => { state.scores[t.id] = 0; });
+      addLog('reset_skor', 'Operator', 'semua skor jadi 0');
       changed();
       return;
     }
@@ -507,8 +843,11 @@ function handleOperator(client, msg) {
       return;
     }
     case 'resetAll': {
+      pushUndo('Reset semua', 'reset', true);
       clearRound();
       DEFAULT_TEAMS.forEach((t) => { state.scores[t.id] = 0; });
+      state.soal = 1;
+      addLog('reset_semua', 'Operator', 'ronde, skor, dan soal dikembalikan');
       broadcast({ type: 'reset', roundId: state.roundId });
       console.log('RESET SEMUA oleh operator');
       changed();
@@ -554,6 +893,13 @@ function handleJoin(client, msg) {
     client.role = 'layar';
     client.screen = /^[1-9]$/.test(String(msg.screen)) ? String(msg.screen) : '1';
     send(client, { type: 'joined', role: 'layar', screen: client.screen });
+    send(client, stateMsg());
+    broadcastState();
+    return;
+  }
+  if (msg.role === 'penonton') { // /skor di HP penonton (hanya melihat)
+    client.role = 'penonton';
+    send(client, { type: 'joined', role: 'penonton' });
     send(client, stateMsg());
     broadcastState();
     return;
@@ -614,7 +960,7 @@ setInterval(() => {
 }, 3000).unref();
 
 /* ------------------------------------------------------------------ */
-/* HTTP + FILE STATIS                                                  */
+/* HTTP + FILE STATIS + EKSPOR CSV                                     */
 /* ------------------------------------------------------------------ */
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -704,6 +1050,46 @@ function handleLogoApi(req, res) {
   });
 }
 
+/* ---- CSV (pemisah titik koma + BOM supaya langsung rapi di Excel Indonesia) ---- */
+const SEP = ';';
+function csvCell(v) {
+  let s = String(v == null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // cegah rumus berbahaya di Excel
+  if (/[";\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+const csvRow = (cells) => cells.map(csvCell).join(SEP);
+const pad = (n, l = 2) => String(n).padStart(l, '0');
+function fmtTime(ms) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+}
+const ACTION_LABEL = {
+  bel_buka: 'Bel dibuka', bel_tutup: 'Bel ditutup', reset: 'Reset ronde', menang: 'Pemenang bel', salah_start: 'Salah start',
+  benar: 'Jawaban benar', salah: 'Jawaban salah', rebutan_benar: 'Rebutan benar', rebutan_salah: 'Rebutan salah',
+  skor: 'Ubah skor', reset_skor: 'Reset skor', reset_semua: 'Reset semua', soal: 'Ganti soal/babak',
+  timer_mulai: 'Timer mulai', timer_lanjut: 'Timer lanjut', timer_jeda: 'Timer jeda', timer_ulang: 'Timer diulang', timer_habis: 'Timer habis',
+  pengaturan: 'Pengaturan', undo: 'Urungkan',
+};
+function logCsv() {
+  const rows = [csvRow(['No', 'Waktu', 'Babak', 'Soal', 'Aksi', 'Pelaku', 'Detail'])];
+  logEntries.forEach((e, i) => rows.push(csvRow([i + 1, fmtTime(e.t), BABAK_LABEL[e.babak] || e.babak, e.soal, ACTION_LABEL[e.action] || e.action, e.actor, e.detail])));
+  return '﻿' + rows.join('\r\n') + '\r\n';
+}
+function scoreCsv() {
+  const rows = [csvRow(['Peringkat', 'Regu', 'Skor', 'Acara', 'Babak', 'Soal terakhir'])];
+  const sorted = activeTeams().map((t) => ({ name: t.name, score: state.scores[t.id] || 0 })).sort((a, b) => b.score - a.score);
+  sorted.forEach((t, i) => rows.push(csvRow([i + 1, t.name, t.score, state.eventName, BABAK_LABEL[state.babak], state.soal])));
+  return '﻿' + rows.join('\r\n') + '\r\n';
+}
+function handleCsv(req, res, kind) {
+  const sess = getSession(req.headers['x-token']);
+  const ok = sess && (sess.role === 'operator' || (sess.role === 'juri' && state.permissions.riwayat));
+  if (!ok) return json(res, 401, { ok: false, error: 'Tidak diizinkan.' });
+  res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(kind === 'log' ? logCsv() : scoreCsv());
+}
+
 const server = http.createServer((req, res) => {
   let p;
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch (e) { res.writeHead(400); res.end('Bad request'); return; }
@@ -717,6 +1103,8 @@ const server = http.createServer((req, res) => {
     });
   }
   if (p === '/api/logo') return handleLogoApi(req, res);
+  if (p === '/api/riwayat.csv') return handleCsv(req, res, 'log');
+  if (p === '/api/skor.csv') return handleCsv(req, res, 'skor');
   if (p === '/logo') {
     if (!state.logoFile) { res.writeHead(404); res.end('Belum ada logo'); return; }
     return sendFile(res, path.join(DATA_DIR, 'logo.' + state.logoFile), LOGO_EXT[state.logoFile]);
@@ -724,6 +1112,7 @@ const server = http.createServer((req, res) => {
   if (/^\/regu\/[A-Za-z]\/?$/.test(p)) return sendFile(res, path.join(PUBLIC_DIR, 'team.html'));
   if (/^\/juri\/?$/.test(p)) return sendFile(res, path.join(PUBLIC_DIR, 'juri.html'));
   if (/^\/operator\/?$/.test(p)) return sendFile(res, path.join(PUBLIC_DIR, 'operator.html'));
+  if (/^\/skor\/?$/.test(p)) return sendFile(res, path.join(PUBLIC_DIR, 'skor.html'));
   if (/^\/layar(\/[1-9])?\/?$/.test(p)) return sendFile(res, path.join(PUBLIC_DIR, 'layar.html'));
   if (p === '/') p = '/index.html';
 
@@ -774,6 +1163,7 @@ server.listen(PORT, '0.0.0.0', () => {
         console.log(`     Operator   : ${base}/operator`);
         console.log(`     Panel juri : ${base}/juri`);
         console.log(`     Layar      : ${base}/layar   (layar 2: /layar/2, dst)`);
+        console.log(`     Skor (HP)  : ${base}/skor`);
         activeTeams().forEach((t) => console.log(`     ${t.name.padEnd(10)} : ${base}/regu/${t.id}`));
       }
     });
@@ -786,6 +1176,6 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(line + '\n');
 });
 
-function shutdown() { saveNow(); process.exit(0); }
+function shutdown() { saveNow(); saveLogNow(); process.exit(0); }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

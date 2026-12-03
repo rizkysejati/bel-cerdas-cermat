@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skor - Bel Cerdas Cermat</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="skor-page">
+  <header class="topbar">
+    <div class="topbar-title"><img data-event-logo class="top-logo hidden" alt=""> <span data-event-name>Bel Cerdas Cermat</span></div>
+    <div class="conn" aria-live="polite"><span id="dot" class="dot off"></span><span id="connText">Menyambung...</span></div>
+  </header>
+
+  <main class="container">
+    <section id="status" class="status-card compact" data-mode="closed">
+      <div id="roundInfo" class="status-kicker"></div>
+      <div id="statusMain" class="status-main">BEL DITUTUP</div>
+      <div id="statusSub" class="status-sub"></div>
+    </section>
+
+    <section id="timerCard" class="card timer-card hidden">
+      <div id="timerDigits" class="timer-panel-digits">00:00</div>
+    </section>
+
+    <section class="card">
+      <h2>Papan skor</h2>
+      <ol id="rank" class="rank-list"></ol>
+    </section>
+    <p class="muted center small">Halaman ini hanya untuk melihat. Skor diperbarui otomatis.</p>
+  </main>
+
+  <script src="/shared.js"></script>
+  <script src="/skor.js"></script>
+</body>
+</html>

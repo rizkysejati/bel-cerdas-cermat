@@ -1,7 +1,7 @@
 /* layar.js - layar penonton (tanpa kontrol). Alamat: /layar, /layar/2, /layar/3, ... */
 (function () {
   'use strict';
-  const { $, store, fmtReaction, BelAudio, BelSocket, paintConnection, applyEvent, inkFor } = Bel;
+  const { $, store, fmtReaction, BelAudio, BelSocket, paintConnection, applyEvent, inkFor, clock, fmtClock, BABAK_LABEL } = Bel;
 
   const m = location.pathname.match(/\/layar\/([1-9])/);
   const screenId = m ? m[1] : '1';
@@ -10,6 +10,8 @@
   let st = null;
   let sock = null;
   let lastKey = '';
+  let boards = [];   // [{id -> {card, val}}] papan skor yang sedang tampil
+  let timerEls = []; // elemen angka timer yang sedang tampil
 
   BelAudio.autoUnlock();
   BelAudio.bindMuteButton($('#muteBtn'));
@@ -25,12 +27,16 @@
   function scoreboard(compact) {
     const wrap = el('div', 'board' + (compact ? ' compact' : ''));
     wrap.dataset.n = String(st.teams.length);
+    const map = {};
     st.teams.forEach((t) => {
       const card = el('div', 'board-card');
       card.style.setProperty('--team', t.color);
-      card.append(el('div', 'board-name', t.name), el('div', 'board-score', String((st.scores && st.scores[t.id]) || 0)));
+      const val = el('div', 'board-score', String((st.scores && st.scores[t.id]) || 0));
+      card.append(el('div', 'board-name', t.name), val);
+      map[t.id] = { card, val };
       wrap.appendChild(card);
     });
+    boards.push(map);
     return wrap;
   }
   function statusBlock(big) {
@@ -47,7 +53,9 @@
   }
   function timerBlock(big) {
     const b = el('div', 'timerbox ' + (big ? 'is-big' : 'is-small'));
-    b.append(el('div', 'timer-digits', '00:00'), el('div', 'timer-note', 'Timer aktif di Tahap 3'));
+    const d = el('div', 'timer-digits', '00:00');
+    b.append(d, el('div', 'timer-note', BABAK_LABEL[st.babak] + ' · Soal ' + st.soal));
+    timerEls.push(d);
     return b;
   }
 
@@ -70,10 +78,15 @@
     }
 
     // kunci agar tidak menggambar ulang kalau tidak ada yang berubah
-    const key = JSON.stringify([view, st.open, st.falsed, st.teams.map((t) => [t.id, t.name, t.color]), st.scores]);
-    if (key === lastKey) return;
-    lastKey = key;
+    $('#roundInfo').textContent = BABAK_LABEL[st.babak] + ' · Soal ' + st.soal;
+    const key = JSON.stringify([view, st.open, st.falsed, st.babak, st.soal, st.teams.map((t) => [t.id, t.name, t.color])]);
+    if (key !== lastKey) { lastKey = key; build(view); }
+    updateScores();
+    tick();
+  }
 
+  function build(view) {
+    boards = []; timerEls = [];
     const stage = $('#stage');
     stage.textContent = '';
     stage.dataset.view = view;
@@ -90,10 +103,48 @@
     }
   }
 
+  // Perbarui angka skor di tempat (dengan animasi) tanpa membangun ulang layar
+  function updateScores() {
+    const vals = st.teams.map((t) => (st.scores && st.scores[t.id]) || 0);
+    const max = Math.max(...vals);
+    boards.forEach((map) => {
+      st.teams.forEach((t, i) => {
+        const o = map[t.id];
+        if (!o) return;
+        const v = String(vals[i]);
+        if (o.val.textContent !== v) {
+          o.val.textContent = v;
+          o.val.classList.remove('bump'); void o.val.offsetWidth; o.val.classList.add('bump');
+        }
+        o.card.classList.toggle('is-leader', max > 0 && vals[i] === max);
+      });
+    });
+  }
+
+  // Angka timer: dihitung dari jam server, jadi semua layar sama
+  function tick() {
+    if (!st) return;
+    const t = st.timer;
+    const ms = clock.remaining(t);
+    const wt = $('#winnerTimer');
+    wt.textContent = t.state === 'idle' ? '' : (t.state === 'finished' ? 'WAKTU HABIS' : '⏱ ' + fmtClock(ms));
+    wt.classList.toggle('warn', (t.state === 'running' && ms <= 10000) || t.state === 'finished');
+    timerEls.forEach((d) => {
+      const txt = t.state === 'finished' ? 'WAKTU HABIS' : fmtClock(ms);
+      if (d.textContent !== txt) d.textContent = txt;
+      const box = d.parentNode;
+      box.dataset.state = t.state;
+      box.classList.toggle('warn', t.state === 'running' && ms <= 10000);
+      box.classList.toggle('is-finished', t.state === 'finished');
+    });
+  }
+  setInterval(tick, 200);
+
   /* ---------- pesan dari server ---------- */
   function onMessage(msg) {
-    if (msg.type === 'state') { st = msg; applyEvent(msg); render(); }
-    else if (msg.type === 'winner') { BelAudio.ding(); }
+    if (msg.type === 'state') { st = msg; clock.sync(msg); applyEvent(msg); render(); }
+    else if (msg.type === 'winner') { BelAudio.winner(st && st.soundPack); }
+    else if (msg.type === 'timerEnd') { BelAudio.timerEnd(); }
     else if (msg.type === 'reset') { BelAudio.stopSounds(); lastKey = ''; }
   }
 

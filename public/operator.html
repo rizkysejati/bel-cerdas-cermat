@@ -42,7 +42,76 @@
           <button id="opReset" class="btn btn-reset" type="button">↺ Reset ronde</button>
           <button id="opResetAll" class="btn btn-danger" type="button">⚠ Reset semua</button>
         </div>
-        <p class="muted small">Reset semua: mengosongkan pemenang, salah start, dan skor (skor aktif di Tahap 3).</p>
+        <p class="muted small">Reset semua: mengosongkan pemenang, salah start, timer, skor, dan nomor soal. Bisa diurungkan.</p>
+      </section>
+
+      <div id="undoBar" class="undo-bar op-wide"></div>
+
+      <!-- Babak & soal -->
+      <section class="card">
+        <h2>Babak &amp; soal</h2>
+        <div id="roundPanel"></div>
+      </section>
+
+      <!-- Timer -->
+      <section class="card">
+        <h2>Timer</h2>
+        <div id="timerPanel" class="timer-panel"></div>
+        <label class="field-label" for="timerSeconds">Durasi bawaan (detik)</label>
+        <div class="row">
+          <input id="timerSeconds" class="input" type="number" min="5" max="3600" step="1" inputmode="numeric">
+          <button id="saveTimerSeconds" class="btn btn-soft" type="button">Simpan</button>
+        </div>
+        <label class="switch-row">
+          <input id="optAutoTimer" type="checkbox">
+          <span><b>Timer otomatis</b><br><small class="muted">Begitu ada pemenang bel, timer jawaban langsung berjalan.</small></span>
+        </label>
+      </section>
+
+      <!-- Skor -->
+      <section class="card op-wide">
+        <h2>Skor</h2>
+        <div id="scorePanel" class="score-list"></div>
+        <button id="opResetScores" class="btn btn-danger btn-mini" type="button">Kosongkan semua skor</button>
+      </section>
+
+      <!-- Aturan skor -->
+      <section class="card">
+        <h2>Aturan skor</h2>
+        <p class="muted small">Isi besar poin (angka positif). Salah dan rebutan salah otomatis mengurangi.</p>
+        <div class="rules-grid">
+          <label>Benar (+)<input id="ruleCorrect" class="input" type="number" min="0" max="1000" step="1"></label>
+          <label>Salah (−)<input id="ruleWrong" class="input" type="number" min="0" max="1000" step="1"></label>
+          <label>Rebutan benar (+)<input id="ruleStealCorrect" class="input" type="number" min="0" max="1000" step="1"></label>
+          <label>Rebutan salah (−)<input id="ruleStealWrong" class="input" type="number" min="0" max="1000" step="1"></label>
+        </div>
+        <button id="saveRules" class="btn btn-primary" type="button">Simpan aturan</button>
+        <div id="rulesMsg" class="muted small"></div>
+      </section>
+
+      <!-- Suara -->
+      <section class="card">
+        <h2>Suara pemenang</h2>
+        <div class="row">
+          <select id="soundPack" class="select" aria-label="Paket suara">
+            <option value="buzzer">Buzzer (file mp3)</option>
+            <option value="bel">Bel</option>
+            <option value="sirine">Sirine</option>
+          </select>
+          <button id="soundTest" class="btn btn-soft" type="button">▶ Coba</button>
+        </div>
+        <p class="muted small">Dipakai di HP regu, layar, juri, dan operator. Tombol Coba hanya membunyikan di perangkat ini.</p>
+      </section>
+
+      <!-- Riwayat -->
+      <section class="card op-wide">
+        <h2>Riwayat kejadian</h2>
+        <div class="row-wrap">
+          <button id="dlLog" class="btn btn-soft btn-mini" type="button">⬇ Riwayat (CSV)</button>
+          <button id="dlScore" class="btn btn-soft btn-mini" type="button">⬇ Skor akhir (CSV)</button>
+        </div>
+        <div id="historyPanel"><ul id="logList" class="log-list"></ul></div>
+        <p class="muted small">File CSV memakai pemisah titik koma (;) dan terbuka rapi di Excel. Tombol pintas: <kbd>Spasi</kbd> reset · <kbd>L</kbd> buka/tutup · <kbd>U</kbd> urungkan.</p>
       </section>
 
       <!-- Acara -->
@@ -117,12 +186,14 @@
           <a class="btn btn-soft" href="/juri" target="_blank" rel="noopener">Panel juri</a>
           <a class="btn btn-soft" href="/layar" target="_blank" rel="noopener">Layar 1</a>
           <a class="btn btn-soft" href="/layar/2" target="_blank" rel="noopener">Layar 2</a>
+          <a class="btn btn-soft" href="/skor" target="_blank" rel="noopener">Skor (HP penonton)</a>
         </div>
       </section>
     </main>
   </div>
 
   <script src="/shared.js"></script>
+  <script src="/panels.js"></script>
   <script src="/operator.js"></script>
 </body>
 </html>

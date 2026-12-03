@@ -48,16 +48,43 @@
       <div id="noControls" class="notice hidden">Anda hanya bisa melihat. Operator belum mengizinkan tombol kontrol untuk juri.</div>
       <div id="deniedMsg" class="notice hidden">Fitur ini tidak diizinkan oleh operator.</div>
 
+      <div id="undoBar" class="undo-bar"></div>
+
       <section class="card">
         <h2>Regu</h2>
         <div id="teamList" class="team-list"></div>
       </section>
 
-      <p class="muted center">Alur: <b>RESET</b> → <b>BUKA BEL</b> → regu menekan → lihat pemenang → <b>RESET</b> untuk soal berikutnya.</p>
+      <section class="card">
+        <h2>Babak &amp; soal</h2>
+        <div id="roundPanel"></div>
+      </section>
+
+      <section class="card">
+        <h2>Skor</h2>
+        <div id="scorePanel" class="score-list"></div>
+      </section>
+
+      <section class="card">
+        <h2>Timer</h2>
+        <div id="timerPanel" class="timer-panel"></div>
+      </section>
+
+      <section class="card">
+        <h2>Riwayat</h2>
+        <div class="row-wrap">
+          <button id="dlLog" class="btn btn-soft btn-mini" type="button">⬇ Riwayat (CSV)</button>
+          <button id="dlScore" class="btn btn-soft btn-mini" type="button">⬇ Skor akhir (CSV)</button>
+        </div>
+        <div id="historyPanel"><ul id="logList" class="log-list"></ul></div>
+      </section>
+
+      <p class="muted center">Alur: <b>RESET</b> → <b>BUKA BEL</b> → regu menekan → beri nilai → <b>RESET</b> untuk soal berikutnya.<br>Tombol pintas: <kbd>Spasi</kbd> reset · <kbd>L</kbd> buka/tutup · <kbd>U</kbd> urungkan</p>
     </main>
   </div>
 
   <script src="/shared.js"></script>
+  <script src="/panels.js"></script>
   <script src="/juri.js"></script>
 </body>
 </html>

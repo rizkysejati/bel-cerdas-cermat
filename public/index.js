@@ -39,6 +39,9 @@
     const juriUrl = base + '/juri';
     $('#juriQr').innerHTML = QR.svg(juriUrl);
     $('#juriUrl').textContent = juriUrl.replace('http://', '');
+    const skorUrl = base + '/skor';
+    $('#skorQr').innerHTML = QR.svg(skorUrl);
+    $('#skorUrl').textContent = skorUrl.replace('http://', '');
   }
 
   async function init() {

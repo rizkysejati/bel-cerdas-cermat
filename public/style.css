@@ -361,3 +361,80 @@ body.contrast .dot.off { background: #888; }
 .status-card[data-mode="winner"], .status-card[data-mode="winner"] .status-kicker, .status-card[data-mode="winner"] .status-sub { color: var(--on-team, var(--ink)); }
 .winner-full { color: var(--on-team, var(--ink)); }
 body.contrast .winner-full { color: var(--on-team, #000); }
+
+/* =========================================================
+   TAHAP 3: skor, soal, timer, riwayat, urungkan, halaman /skor
+   ========================================================= */
+kbd { background: #fff; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; font-size: .85em; font-family: inherit; }
+.row-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.btn-mini { padding: 8px 12px; font-size: .9rem; border-radius: 12px; }
+.btn-good { background: #c9f4da; color: #0f4a2b; }
+.btn-bad { background: #ffd0d4; color: #5e1520; }
+.btn-alt { outline: 2px dashed rgba(43, 34, 80, .25); outline-offset: -4px; }
+.small { font-size: .85rem; }
+
+.undo-bar { margin: 0 0 12px; display: flex; }
+.undo-bar .btn { width: 100%; text-align: left; }
+
+/* skor per regu */
+.score-list { display: grid; gap: 12px; margin-bottom: 10px; }
+.score-row { border: 2px solid var(--line); border-left: 10px solid var(--team); border-radius: 16px; padding: 10px 12px; background: #fff; display: grid; gap: 8px; }
+.score-row.is-winner { background: color-mix(in srgb, var(--team) 22%, #fff); }
+.score-row.is-leader .score-val { color: #c98a00; }
+.score-head { display: flex; align-items: center; gap: 10px; }
+.score-name { flex: 1; font-weight: 800; font-size: 1.1rem; overflow-wrap: anywhere; }
+.score-val { font-size: 2rem; font-weight: 900; font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+.score-quick, .score-manual { display: flex; flex-wrap: wrap; gap: 6px; }
+.score-quick .btn { flex: 1 1 140px; padding: 12px 8px; font-size: .95rem; }
+.bump { animation: bump .5s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+
+/* babak & soal */
+.round-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.round-row .field-label { margin: 0; min-width: 56px; }
+.soal-num { font-size: 2rem; font-weight: 900; min-width: 2.2ch; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* timer di panel */
+.timer-panel-digits { font-size: clamp(2.8rem, 14vw, 5rem); font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.1; padding: 6px 0 10px; }
+.timer-panel-digits[data-state="finished"] { color: #d6335a; animation: blink .7s steps(2) infinite; font-size: clamp(2rem, 9vw, 3.4rem); }
+.timer-panel-digits.warn { color: #e07a00; }
+.timer-ctl { display: flex; gap: 8px; margin-bottom: 10px; }
+.timer-ctl .btn { flex: 1; }
+.timer-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+@keyframes blink { 50% { opacity: .35; } }
+
+/* pengaturan operator */
+.rules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.rules-grid label { display: grid; gap: 4px; font-size: .85rem; font-weight: 700; }
+
+/* riwayat */
+.log-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.log-item { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: .9rem; align-items: baseline; }
+.log-item:last-child { border-bottom: 0; }
+.log-time { font-variant-numeric: tabular-nums; color: var(--muted); }
+.log-ctx { color: var(--muted); font-size: .8rem; }
+.log-detail { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
+
+/* layar penonton: skor langsung, pemimpin, timer */
+.layar-round { margin-left: auto; font-size: 3vmin; font-weight: 800; color: var(--muted); }
+.board-card.is-leader { box-shadow: 0 0 0 1vmin #ffd34e, var(--shadow); }
+.board-score.bump { animation: bump .6s cubic-bezier(.2, 1.6, .4, 1); }
+.timerbox.warn .timer-digits { color: #e07a00; }
+.timerbox.is-finished .timer-digits { color: #d6335a; animation: blink .7s steps(2) infinite; font-size: 15vmin; }
+.timerbox.is-small.is-finished .timer-digits { font-size: 6vmin; }
+.winner-timer { font-size: 7vmin; font-weight: 900; margin-top: 2vmin; font-variant-numeric: tabular-nums; }
+.winner-timer.warn { animation: blink .7s steps(2) infinite; }
+body.contrast .timerbox.warn .timer-digits { color: #ff9100; }
+body.contrast .board-card.is-leader { box-shadow: 0 0 0 1.2vmin #ffeb3b; }
+
+/* halaman /skor (HP penonton) */
+.status-card.compact { padding: 14px; margin-bottom: 12px; }
+.status-card.compact .status-main { font-size: clamp(1.6rem, 8vw, 2.6rem); }
+.timer-card { text-align: center; }
+.rank-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rank-item { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; border: 2px solid var(--line); border-left: 10px solid var(--team); background: #fff; }
+.rank-item.is-leader { background: #fff8dc; }
+.rank-no { font-weight: 900; font-size: 1.2rem; min-width: 1.4ch; color: var(--muted); }
+.rank-name { flex: 1; font-weight: 800; overflow-wrap: anywhere; }
+.rank-score { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.rank-item.bump { animation: bump .5s cubic-bezier(.2, 1.6, .4, 1); }

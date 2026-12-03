@@ -127,6 +127,38 @@
       stopFn = () => { try { src.stop(); } catch (e) { /* abaikan */ } stopFn = null; };
       src.onended = () => { stopFn = null; };
     }
+    // Sirine: nada naik-turun 2 kali (dibuat dengan kode, tanpa file)
+    function synthSiren() {
+      stopSounds();
+      const t = ctx.currentTime;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(600, t);
+      for (let i = 0; i < 2; i++) {
+        o.frequency.linearRampToValueAtTime(1100, t + i * 0.9 + 0.45);
+        o.frequency.linearRampToValueAtTime(600, t + i * 0.9 + 0.9);
+      }
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.22, t + 0.05);
+      g.gain.setValueAtTime(0.22, t + 1.65);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.85);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + 1.9);
+      stopFn = () => { try { o.stop(); } catch (e) { /* abaikan */ } stopFn = null; };
+    }
+    // Suara pemenang sesuai paket suara pilihan operator: buzzer | bel | sirine
+    function winner(pack) {
+      if (!canPlay()) return;
+      if (pack === 'bel') synthDing();
+      else if (pack === 'sirine') synthSiren();
+      else ding();
+    }
+    // Waktu habis: tiga bunyi "tit" pendek
+    function timerEnd() {
+      if (!canPlay()) return;
+      [0, 0.22, 0.44].forEach((off) => setTimeout(() => beep(1000, 0.16, 'square', 0.25), off * 1000));
+    }
     function stopSounds() { if (stopFn) stopFn(); }
 
     function setMuted(v) {
@@ -157,7 +189,7 @@
       paint();
     }
 
-    return { unlock, isUnlocked, isMuted, setMuted, beep, ding, stopSounds, autoUnlock, bindMuteButton, onChange(cb) { listeners.push(cb); } };
+    return { unlock, isUnlocked, isMuted, setMuted, beep, ding, winner, timerEnd, stopSounds, autoUnlock, bindMuteButton, onChange(cb) { listeners.push(cb); } };
   })();
 
   /* ---------------- KONEKSI WEBSOCKET + PING + AUTO-RECONNECT ---------------- */
@@ -320,5 +352,24 @@
     }
   }
 
-  window.Bel = { $, store, getDeviceId, fmtReaction, BelAudio, BelSocket, paintConnection, auth, applyEvent, inkFor };
+  /* ---------- jam server & timer ---------- */
+  let clockOffset = 0; // server - perangkat ini (ms)
+  const clock = {
+    sync(st) { if (st && st.serverTime) clockOffset = st.serverTime - Date.now(); },
+    now() { return Date.now() + clockOffset; },
+    // sisa waktu timer (ms)
+    remaining(t) {
+      if (!t) return 0;
+      if (t.state === 'running') return Math.max(0, t.endsAt - clock.now());
+      if (t.state === 'finished') return 0;
+      return t.state === 'paused' ? t.remainingMs : (t.remainingMs != null ? t.remainingMs : t.seconds * 1000);
+    },
+  };
+  function fmtClock(ms) {
+    const s = Math.ceil(Math.max(0, ms) / 1000);
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  const BABAK_LABEL = { penyisihan: 'Penyisihan', semifinal: 'Semifinal', final: 'Final' };
+
+  window.Bel = { clock, fmtClock, BABAK_LABEL, $, store, getDeviceId, fmtReaction, BelAudio, BelSocket, paintConnection, auth, applyEvent, inkFor };
 })();

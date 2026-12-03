@@ -8,6 +8,8 @@
   let role = null;       // 'juri' atau 'operator' setelah berhasil masuk
   let deniedTimer = null;
 
+  const panels = BelPanels.create({ role: 'juri', send: (m) => sock && sock.send(m), perm: (k) => perm(k), token: () => auth.get('juri') });
+
   BelAudio.autoUnlock();
   BelAudio.bindMuteButton($('#muteBtn'));
   BelAudio.onChange(paintAudioHint);
@@ -42,6 +44,7 @@
 
   function render() {
     if (!role) return;
+    if (st) panels.update(st);
     const card = $('#status');
     const toggle = $('#toggleBtn');
     const connected = !!(sock && sock.connected && st);
@@ -128,8 +131,10 @@
         else showLogin('PIN salah. Sisa percobaan: ' + msg.left + '.');
         break;
       case 'state': st = msg; applyEvent(msg); render(); break;
+      case 'log': case 'logAdd': panels.onMessage(msg); break;
+      case 'timerEnd': BelAudio.timerEnd(); break;
       case 'winner': {
-        BelAudio.ding();
+        BelAudio.winner(st && st.soundPack);
         const card = $('#status');
         card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
         break;
@@ -137,6 +142,7 @@
       case 'reset': BelAudio.stopSounds(); break;
       case 'denied': {
         const d = $('#deniedMsg');
+        d.textContent = 'Fitur ini tidak diizinkan oleh operator.';
         d.classList.remove('hidden');
         clearTimeout(deniedTimer);
         deniedTimer = setTimeout(() => d.classList.add('hidden'), 3000);

@@ -4,15 +4,15 @@
   const { $, BelAudio, BelSocket, paintConnection, auth, applyEvent } = Bel;
 
   const THEMES = [['pastel', 'Pastel', '#8b7cf6'], ['laut', 'Laut', '#3b9be8'], ['hutan', 'Hutan', '#3fae6a'], ['senja', 'Senja', '#f08a4b'], ['permen', 'Permen', '#ec6fa8']];
-  // [kunci, nama, sudah aktif di tahap ini?]
+  // [kunci, nama, aktif?]
   const PERMS = [
     ['bukaTutup', 'Buka / tutup bel', true],
     ['reset', 'Reset ronde', true],
-    ['skor', 'Ubah skor', false],
-    ['timer', 'Timer', false],
-    ['soal', 'Ganti soal', false],
-    ['benarSalah', 'Tandai benar / salah', false],
-    ['riwayat', 'Lihat riwayat', false],
+    ['skor', 'Ubah skor', true],
+    ['timer', 'Timer', true],
+    ['soal', 'Ganti soal', true],
+    ['benarSalah', 'Tandai benar / salah', true],
+    ['riwayat', 'Lihat riwayat', true],
   ];
   const VIEWS = [['gabungan', 'Gabungan (status + skor)'], ['skor', 'Papan skor'], ['pemenang', 'Pemenang bel'], ['timer', 'Timer besar']];
   const SCREEN_SLOTS = ['1', '2', '3', '4'];
@@ -23,6 +23,11 @@
   let dirtyEvent = false;
   let dirtyTeams = false;
 
+  const panels = BelPanels.create({ role: 'operator', send: (m) => sock && sock.send(m), perm: () => true, token: () => auth.get('operator') });
+  let dirtyRules = false;
+  let dirtySeconds = false;
+
+  BelAudio.autoUnlock();
   BelAudio.bindMuteButton($('#muteBtn'));
 
   /* ---------- login ---------- */
@@ -151,6 +156,17 @@
       paintTeamRowsActive();
     }
 
+    panels.update(st);
+
+    // aturan skor, suara, timer
+    if (!dirtyRules) {
+      $('#ruleCorrect').value = st.rules.correct; $('#ruleWrong').value = st.rules.wrong;
+      $('#ruleStealCorrect').value = st.rules.stealCorrect; $('#ruleStealWrong').value = st.rules.stealWrong;
+    }
+    if (!dirtySeconds) $('#timerSeconds').value = st.timer.seconds;
+    $('#soundPack').value = st.soundPack;
+    $('#optAutoTimer').checked = !!st.autoTimer;
+
     // opsi
     $('#optFalse').checked = !!st.falseStart;
     $('#optTest').checked = !!st.testMode;
@@ -198,6 +214,30 @@
     dirtyTeams = false;
     $('#teamMsg').textContent = 'Tersimpan ✓';
     setTimeout(() => { $('#teamMsg').textContent = ''; }, 2000);
+  });
+
+  document.querySelectorAll('.rules-grid input').forEach((i) => i.addEventListener('input', () => { dirtyRules = true; }));
+  $('#saveRules').addEventListener('click', () => {
+    const num = (id) => Number($(id).value);
+    const rules = { correct: num('#ruleCorrect'), wrong: num('#ruleWrong'), stealCorrect: num('#ruleStealCorrect'), stealWrong: num('#ruleStealWrong') };
+    if (Object.values(rules).some((v) => !Number.isInteger(v) || v < 0 || v > 1000)) { $('#rulesMsg').textContent = 'Isi dengan bilangan bulat 0 - 1000.'; return; }
+    sock.send({ type: 'setRules', rules });
+    dirtyRules = false;
+    $('#rulesMsg').textContent = 'Tersimpan ✓';
+    setTimeout(() => { $('#rulesMsg').textContent = ''; }, 2000);
+  });
+  $('#timerSeconds').addEventListener('input', () => { dirtySeconds = true; });
+  $('#saveTimerSeconds').addEventListener('click', () => {
+    const v = Number($('#timerSeconds').value);
+    if (!Number.isInteger(v) || v < 5 || v > 3600) { alert('Durasi timer 5 - 3600 detik.'); return; }
+    sock.send({ type: 'setSettings', timerSeconds: v });
+    dirtySeconds = false;
+  });
+  $('#optAutoTimer').addEventListener('change', (e) => sock.send({ type: 'setSettings', autoTimer: e.target.checked }));
+  $('#soundPack').addEventListener('change', (e) => sock.send({ type: 'setSettings', soundPack: e.target.value }));
+  $('#soundTest').addEventListener('click', () => { BelAudio.unlock(); BelAudio.winner($('#soundPack').value); });
+  $('#opResetScores').addEventListener('click', () => {
+    if (confirm('Kosongkan semua skor? (Masih bisa diurungkan.)')) sock.send({ type: 'resetScores' });
   });
 
   $('#optFalse').addEventListener('change', (e) => sock.send({ type: 'setSettings', falseStart: e.target.checked }));
@@ -248,6 +288,10 @@
         else showLogin('PIN salah. Sisa percobaan: ' + msg.left + '.');
         break;
       case 'state': st = msg; applyEvent(msg); render(); break;
+      case 'log': case 'logAdd': panels.onMessage(msg); break;
+      case 'timerEnd': BelAudio.timerEnd(); break;
+      case 'winner': BelAudio.winner(st && st.soundPack); break;
+      case 'reset': BelAudio.stopSounds(); break;
       default: break;
     }
   }

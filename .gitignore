@@ -5,3 +5,4 @@ data/logo.*
 *.tmp
 .DS_Store
 Thumbs.db
+data/log.json

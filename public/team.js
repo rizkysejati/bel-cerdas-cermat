@@ -117,10 +117,10 @@
         sock.stop();
         render();
         break;
-      case 'state': st = msg; awaiting = false; applyEvent(msg); render(); break;
+      case 'state': st = msg; awaiting = false; Bel.clock.sync(msg); applyEvent(msg); render(); break;
       case 'winner':
         awaiting = false;
-        if (msg.team === teamId) { BelAudio.ding(); vibrate([200, 100, 200, 100, 400]); }
+        if (msg.team === teamId) { BelAudio.winner(st && st.soundPack); vibrate([200, 100, 200, 100, 400]); }
         else { BelAudio.beep(280, 0.25, 'square', 0.18); vibrate(120); }
         break;
       case 'reset': awaiting = false; BelAudio.beep(660, 0.1, 'sine', 0.15); break;
