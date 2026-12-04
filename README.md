@@ -9,6 +9,8 @@ Aplikasi bel (buzzer) untuk lomba cerdas cermat / OSN. Jalan **offline** di jari
 - Timer hitung mundur (bunyi saat habis, bisa otomatis jalan setelah ada pemenang)
 - Layar penonton (proyektor) + halaman `/skor` untuk HP penonton
 - Riwayat kejadian + unduh CSV, urungkan (undo), tombol pintas
+- Mode terang / gelap (tombol di pojok atas tiap halaman, di layar penonton tekan **D**). Pilihan disimpan per perangkat
+- Panel operator dan juri memakai tab supaya tidak panjang ke bawah
 - Semua tersimpan otomatis di `data/` (aman kalau server mati mendadak)
 
 ## Arsitektur singkat
@@ -73,6 +75,7 @@ Ganti dengan 4-12 huruf/angka, simpan, lalu jalankan ulang server. **Ganti sebel
 ## Alur lomba
 `RESET` → `BUKA BEL` → regu menekan → pemenang → beri nilai (Benar/Salah) → `Soal berikutnya` → `RESET`.
 Tombol pintas (juri/operator): **Spasi** reset ronde · **L** buka/tutup bel · **U** atau **Ctrl+Z** urungkan.
+Tombol pintas layar penonton: **F** layar penuh · **C** kontras tinggi · **D** terang/gelap.
 
 ## Riwayat dan CSV
 Semua aksi tercatat (waktu, babak, soal, aksi, pelaku). Unduh lewat tombol **Riwayat (CSV)** dan **Skor akhir (CSV)**. Pemisah memakai titik koma (`;`) dan ada BOM, jadi langsung rapi di Excel Indonesia.

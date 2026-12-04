@@ -86,7 +86,7 @@
 
   $('#copyBtn').addEventListener('click', async () => {
     const btn = $('#copyBtn');
-    try { await navigator.clipboard.writeText(base); btn.textContent = 'Tersalin ✓'; }
+    try { await navigator.clipboard.writeText(base); btn.textContent = 'Tersalin'; }
     catch (e) { btn.textContent = 'Salin manual dari layar'; }
     setTimeout(() => { btn.textContent = 'Salin alamat'; }, 1800);
   });

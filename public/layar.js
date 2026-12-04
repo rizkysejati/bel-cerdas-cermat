@@ -47,7 +47,7 @@
     box.append(el('div', 'bigstatus-main', main), el('div', 'bigstatus-sub', sub));
     if (st.falsed && st.falsed.length) {
       const names = st.falsed.map((id) => { const t = st.teams.find((x) => x.id === id); return t ? t.name : id; });
-      box.appendChild(el('div', 'bigstatus-fs', '⛔ Salah start: ' + names.join(', ')));
+      box.appendChild(el('div', 'bigstatus-fs', 'Salah start: ' + names.join(', ')));
     }
     return box;
   }
@@ -127,7 +127,7 @@
     const t = st.timer;
     const ms = clock.remaining(t);
     const wt = $('#winnerTimer');
-    wt.textContent = t.state === 'idle' ? '' : (t.state === 'finished' ? 'WAKTU HABIS' : '⏱ ' + fmtClock(ms));
+    wt.textContent = t.state === 'idle' ? '' : (t.state === 'finished' ? 'WAKTU HABIS' : fmtClock(ms));
     wt.classList.toggle('warn', (t.state === 'running' && ms <= 10000) || t.state === 'finished');
     timerEls.forEach((d) => {
       const txt = t.state === 'finished' ? 'WAKTU HABIS' : fmtClock(ms);
@@ -172,6 +172,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'f' || e.key === 'F') toggleFullscreen();
     if (e.key === 'c' || e.key === 'C') setContrast(!document.body.classList.contains('contrast'));
+    if (e.key === 'd' || e.key === 'D') BelMode.toggle();
   });
 
   let hideTimer = null;

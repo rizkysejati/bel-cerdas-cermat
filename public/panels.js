@@ -26,6 +26,7 @@
     b.addEventListener('click', onClick);
     return b;
   }
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* abaikan */ } }
   const signed = (n) => (n > 0 ? '+' + n : String(n));
   const pad = (n) => String(n).padStart(2, '0');
   function fmtTime(ms) { const d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
@@ -54,7 +55,7 @@
         box.appendChild(b);
       }
       b.disabled = !ok;
-      b.textContent = u ? '↶ Urungkan: ' + u.label : '↶ Belum ada yang bisa diurungkan';
+      b.textContent = u ? 'Urungkan: ' + u.label : 'Belum ada yang bisa diurungkan';
       b.title = 'Tombol pintas: U atau Ctrl+Z';
     }
 
@@ -83,19 +84,19 @@
           if (quick) {
             const q = el('div', 'score-quick');
             q.append(
-              btn('✔ Benar +' + r.correct, 'btn-good', () => send({ type: 'score', team: t.id, kind: 'correct' })),
-              btn('✘ Salah −' + r.wrong, 'btn-bad', () => send({ type: 'score', team: t.id, kind: 'wrong' })),
-              btn('⚡ Rebutan benar +' + r.stealCorrect, 'btn-good btn-alt', () => send({ type: 'score', team: t.id, kind: 'stealCorrect' })),
-              btn('⚡ Rebutan salah −' + r.stealWrong, 'btn-bad btn-alt', () => send({ type: 'score', team: t.id, kind: 'stealWrong' }))
+              btn('Benar +' + r.correct, 'btn-good', () => { buzz(); send({ type: 'score', team: t.id, kind: 'correct' }); }),
+              btn('Salah −' + r.wrong, 'btn-bad', () => { buzz(); send({ type: 'score', team: t.id, kind: 'wrong' }); }),
+              btn('Rebutan benar +' + r.stealCorrect, 'btn-good btn-alt', () => { buzz(); send({ type: 'score', team: t.id, kind: 'stealCorrect' }); }),
+              btn('Rebutan salah −' + r.stealWrong, 'btn-bad btn-alt', () => { buzz(); send({ type: 'score', team: t.id, kind: 'stealWrong' }); })
             );
             row.appendChild(q);
           }
           if (manual) {
             const m = el('div', 'score-manual');
             [[-5, '−5'], [-1, '−1'], [1, '+1'], [5, '+5']].forEach(([d, label]) => m.appendChild(btn(label, 'btn-soft btn-mini', () => send({ type: 'adjustScore', team: t.id, delta: d }))));
-            m.appendChild(btn('✎ Isi angka', 'btn-soft btn-mini', async () => {
+            m.appendChild(btn('Isi angka', 'btn-soft btn-mini', async () => {
               const cur = (st.scores && st.scores[t.id]) || 0;
-              const n = await Bel.dialog.number({ title: 'Skor ' + t.name, text: 'Ketik skor baru (bilangan bulat).', value: cur, icon: '✎' });
+              const n = await Bel.dialog.number({ title: 'Skor ' + t.name, text: 'Ketik skor baru (bilangan bulat).', value: cur, });
               if (n !== null) send({ type: 'setScore', team: t.id, value: n });
             }));
             row.appendChild(m);
@@ -140,9 +141,9 @@
         }
         const soalRow = el('div', 'round-row');
         soalRow.appendChild(el('span', 'field-label', 'Soal'));
-        const prev = btn('◀', 'btn-soft btn-mini', () => send({ type: 'setRound', soalDelta: -1 }));
+        const prev = btn('Mundur', 'btn-soft btn-mini', () => send({ type: 'setRound', soalDelta: -1 }));
         const num = el('span', 'soal-num', '1'); num.id = 'soalNum';
-        const next = btn('Soal berikutnya ▶', 'btn-primary btn-mini', () => send({ type: 'setRound', soalDelta: 1 }));
+        const next = btn('Soal berikutnya', 'btn-primary btn-mini', () => send({ type: 'setRound', soalDelta: 1 }));
         prev.disabled = !can; next.disabled = !can;
         soalRow.append(prev, num, next);
         box.append(babakRow, soalRow);
@@ -165,14 +166,14 @@
         sigTimer = sig;
         box.textContent = '';
         const digits = el('div', 'timer-panel-digits', '00:00'); digits.id = 'tpDigits';
-        const main = btn('▶ Mulai', 'btn-open', () => {
+        const main = btn('Mulai', 'btn-open', () => {
           const s = st.timer.state;
           if (s === 'running') send({ type: 'pauseTimer' });
           else if (s === 'paused') send({ type: 'startTimer' });
           else send({ type: 'startTimer', seconds: st.timer.seconds });
         });
         main.id = 'tpMain';
-        const reset = btn('↺ Ulang', 'btn-soft', () => send({ type: 'resetTimer' }));
+        const reset = btn('Ulang', 'btn-soft', () => send({ type: 'resetTimer' }));
         const chips = el('div', 'timer-chips');
         TIMER_CHIPS.forEach((s) => chips.appendChild(btn(s + ' dtk', 'btn-soft btn-mini', () => send({ type: 'startTimer', seconds: s }))));
         const ctl = el('div', 'timer-ctl');
@@ -184,7 +185,7 @@
       const t = st.timer;
       const main = $('#tpMain');
       if (main) {
-        main.textContent = t.state === 'running' ? '⏸ Jeda' : t.state === 'paused' ? '▶ Lanjut' : '▶ Mulai ' + t.seconds + ' dtk';
+        main.textContent = t.state === 'running' ? 'Jeda' : t.state === 'paused' ? 'Lanjut' : 'Mulai ' + t.seconds + ' dtk';
         main.classList.toggle('btn-open', t.state !== 'running');
         main.classList.toggle('btn-close', t.state === 'running');
       }

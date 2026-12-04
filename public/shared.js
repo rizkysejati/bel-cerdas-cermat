@@ -181,7 +181,7 @@
     // Tombol mute: tulisan ikut berubah
     function bindMuteButton(btn) {
       const paint = () => {
-        btn.textContent = muted ? '🔇 Suara mati' : (isUnlocked() ? '🔊 Suara aktif' : '🔈 Ketuk utk suara');
+        btn.textContent = muted ? 'Suara mati' : (isUnlocked() ? 'Suara aktif' : 'Ketuk untuk suara');
         btn.setAttribute('aria-pressed', muted ? 'true' : 'false');
       };
       btn.addEventListener('click', () => { unlock(); setMuted(!muted); });
@@ -432,7 +432,7 @@
       // konfirmasi -> Promise<boolean>
       confirm: (o) => open(Object.assign({ okText: 'Ya' }, o)),
       // pemberitahuan -> Promise<true>
-      alert: (o) => open(Object.assign({ cancelText: null, okText: 'Mengerti', icon: '⚠️' }, o)),
+      alert: (o) => open(Object.assign({ cancelText: null, okText: 'Mengerti', icon: '' }, o)),
     };
   })();
 

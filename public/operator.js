@@ -128,13 +128,13 @@
       const w = st.teams.find((x) => x.id === st.winner);
       stat.dataset.mode = 'winner';
       stat.textContent = 'PEMENANG: ' + (w ? w.name : st.winner);
-      t.textContent = '▶ BUKA BEL'; t.disabled = true;
+      t.textContent = 'BUKA BEL'; t.disabled = true;
     } else if (st.open) {
       stat.dataset.mode = 'open'; stat.textContent = 'BEL TERBUKA';
-      t.textContent = '■ TUTUP BEL'; t.disabled = false;
+      t.textContent = 'TUTUP BEL'; t.disabled = false;
     } else {
       stat.dataset.mode = 'closed'; stat.textContent = 'BEL DITUTUP';
-      t.textContent = '▶ BUKA BEL'; t.disabled = false;
+      t.textContent = 'BUKA BEL'; t.disabled = false;
     }
     t.classList.toggle('btn-open', !st.open);
     t.classList.toggle('btn-close', st.open);
@@ -191,7 +191,7 @@
   $('#opToggle').addEventListener('click', () => { if (st) sock.send({ type: st.open ? 'lock' : 'unlock' }); });
   $('#opReset').addEventListener('click', () => sock.send({ type: 'reset' }));
   $('#opResetAll').addEventListener('click', () => {
-    Bel.dialog.confirm({ icon: '⚠️', title: 'Reset semua?', text: 'Pemenang, salah start, timer, skor, dan nomor soal akan dikosongkan. Masih bisa diurungkan.', okText: 'Ya, reset semua', danger: true }).then((y) => { if (y) sock.send({ type: 'resetAll' }); });
+    Bel.dialog.confirm({ title: 'Reset semua?', text: 'Pemenang, salah start, timer, skor, dan nomor soal akan dikosongkan. Masih bisa diurungkan.', okText: 'Ya, reset semua', danger: true }).then((y) => { if (y) sock.send({ type: 'resetAll' }); });
   });
 
   $('#eventName').addEventListener('input', () => { dirtyEvent = true; });
@@ -212,7 +212,7 @@
     });
     sock.send({ type: 'setTeams', count: Number($('#teamCount').value), teams });
     dirtyTeams = false;
-    $('#teamMsg').textContent = 'Tersimpan ✓';
+    $('#teamMsg').textContent = 'Tersimpan';
     setTimeout(() => { $('#teamMsg').textContent = ''; }, 2000);
   });
 
@@ -223,7 +223,7 @@
     if (Object.values(rules).some((v) => !Number.isInteger(v) || v < 0 || v > 1000)) { $('#rulesMsg').textContent = 'Isi dengan bilangan bulat 0 - 1000.'; return; }
     sock.send({ type: 'setRules', rules });
     dirtyRules = false;
-    $('#rulesMsg').textContent = 'Tersimpan ✓';
+    $('#rulesMsg').textContent = 'Tersimpan';
     setTimeout(() => { $('#rulesMsg').textContent = ''; }, 2000);
   });
   $('#timerSeconds').addEventListener('input', () => { dirtySeconds = true; });
@@ -237,7 +237,7 @@
   $('#soundPack').addEventListener('change', (e) => sock.send({ type: 'setSettings', soundPack: e.target.value }));
   $('#soundTest').addEventListener('click', () => { BelAudio.unlock(); BelAudio.winner($('#soundPack').value); });
   $('#opResetScores').addEventListener('click', () => {
-    Bel.dialog.confirm({ icon: '🧹', title: 'Kosongkan semua skor?', text: 'Semua regu kembali ke 0. Masih bisa diurungkan.', okText: 'Ya, kosongkan', danger: true }).then((y) => { if (y) sock.send({ type: 'resetScores' }); });
+    Bel.dialog.confirm({ title: 'Kosongkan semua skor?', text: 'Semua regu kembali ke 0. Masih bisa diurungkan.', okText: 'Ya, kosongkan', danger: true }).then((y) => { if (y) sock.send({ type: 'resetScores' }); });
   });
 
   $('#optFalse').addEventListener('change', (e) => sock.send({ type: 'setSettings', falseStart: e.target.checked }));
@@ -265,7 +265,7 @@
       if (!blob) throw new Error('Gagal mengubah gambar.');
       const r = await fetch('/api/logo', { method: 'POST', headers: { 'x-token': auth.get('operator') || '', 'Content-Type': 'application/octet-stream' }, body: blob });
       const j = await r.json().catch(() => ({}));
-      logoMsg(r.ok ? 'Logo tersimpan ✓' : (j.error || 'Gagal mengunggah logo.'));
+      logoMsg(r.ok ? 'Logo tersimpan' : (j.error || 'Gagal mengunggah logo.'));
     } catch (err) {
       logoMsg(err.message || 'Gagal memproses gambar.');
     }

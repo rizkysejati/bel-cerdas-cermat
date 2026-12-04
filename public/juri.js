@@ -75,21 +75,21 @@
       $('#statusSub').textContent = st.reactionMs != null
         ? 'Menekan ' + fmtReaction(st.reactionMs) + ' setelah bel dibuka. Regu lain terkunci.'
         : 'Regu lain terkunci. Tekan RESET untuk soal berikutnya.';
-      toggle.textContent = '▶ BUKA BEL';
+      toggle.textContent = 'BUKA BEL';
       toggle.disabled = true;
     } else if (st.open) {
       card.dataset.mode = 'open';
       $('#statusKicker').textContent = 'Status bel';
       $('#statusMain').textContent = 'BEL TERBUKA';
       $('#statusSub').textContent = 'Menunggu regu menekan bel...';
-      toggle.textContent = '■ TUTUP BEL';
+      toggle.textContent = 'TUTUP BEL';
       toggle.disabled = false;
     } else {
       card.dataset.mode = 'closed';
       $('#statusKicker').textContent = 'Status bel';
       $('#statusMain').textContent = 'BEL DITUTUP';
       $('#statusSub').textContent = 'Tekan BUKA BEL saat soal selesai dibacakan.';
-      toggle.textContent = '▶ BUKA BEL';
+      toggle.textContent = 'BUKA BEL';
       toggle.disabled = false;
     }
     toggle.classList.toggle('btn-open', !st.open);
@@ -110,10 +110,10 @@
       name.textContent = t.name;
       const tag = document.createElement('span');
       tag.className = 'tag';
-      tag.textContent = st.winner === t.id ? '🏆 MENANG' : falsed ? '⛔ Salah start' : st.winner ? 'Terkunci' : st.open ? 'Siap' : 'Menunggu';
+      tag.textContent = st.winner === t.id ? 'MENANG' : falsed ? 'Salah start' : st.winner ? 'Terkunci' : st.open ? 'Siap' : 'Menunggu';
       const conn = document.createElement('span');
       conn.className = 'team-conn ' + (t.connected ? 'on' : 'off');
-      conn.textContent = t.connected ? '● HP tersambung' : '○ HP belum tersambung';
+      conn.textContent = t.connected ? 'HP tersambung' : 'HP belum tersambung';
 
       row.append(swatch, name, tag, conn);
       list.appendChild(row);
