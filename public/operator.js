@@ -169,6 +169,7 @@
 
     // opsi
     $('#optFalse').checked = !!st.falseStart;
+    $('#optLock').checked = !!st.lockTeams;
     $('#optTest').checked = !!st.testMode;
 
     // izin
@@ -180,6 +181,30 @@
       row.querySelector('select').value = st.screens[id] || 'gabungan';
       row.querySelector('.dot').className = 'dot ' + (st.online.layar.includes(id) ? 'good' : 'off');
     });
+
+    // daftar HP regu + tombol lepas
+    const hl = $('#teamHolders');
+    const hsig = JSON.stringify(st.teams.map((x) => [x.id, x.name, x.color, x.connected]));
+    if (hl.dataset.sig !== hsig) {
+      hl.dataset.sig = hsig;
+      hl.textContent = '';
+      st.teams.forEach((x) => {
+        const row = document.createElement('div'); row.className = 'holder-row';
+        row.style.setProperty('--team', x.color);
+        const sw = document.createElement('span'); sw.className = 'swatch';
+        const nm = document.createElement('b'); nm.textContent = x.name;
+        const stt = document.createElement('span'); stt.className = 'muted'; stt.textContent = x.connected ? 'HP tersambung' : 'HP belum tersambung';
+        row.append(sw, nm, stt);
+        if (x.connected) {
+          const a = document.createElement('button'); a.type = 'button'; a.className = 'btn btn-soft btn-mini'; a.textContent = 'Lepas HP';
+          a.addEventListener('click', () => Bel.dialog.confirm({ title: 'Lepas HP ' + x.name + '?', text: 'HP yang sekarang dipakai akan dikeluarkan. Regu bisa tersambung lagi dari HP mana pun.', okText: 'Lepas' }).then((y) => { if (y) sock.send({ type: 'releaseTeam', team: x.id }); }));
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-danger btn-mini'; b.textContent = 'Lepas & blokir';
+          b.addEventListener('click', () => Bel.dialog.confirm({ title: 'Lepas dan blokir HP ' + x.name + '?', text: 'HP itu dikeluarkan dan tidak bisa masuk regu mana pun selama 10 menit.', okText: 'Lepas & blokir', danger: true }).then((y) => { if (y) sock.send({ type: 'releaseTeam', team: x.id, ban: true }); }));
+          row.append(a, b);
+        }
+        hl.appendChild(row);
+      });
+    }
 
     // info
     const onTeams = st.teams.filter((x) => x.connected).length;
@@ -240,6 +265,7 @@
     Bel.dialog.confirm({ title: 'Kosongkan semua skor?', text: 'Semua regu kembali ke 0. Masih bisa diurungkan.', okText: 'Ya, kosongkan', danger: true }).then((y) => { if (y) sock.send({ type: 'resetScores' }); });
   });
 
+  $('#optLock').addEventListener('change', (e) => sock.send({ type: 'setSettings', lockTeams: e.target.checked }));
   $('#optFalse').addEventListener('change', (e) => sock.send({ type: 'setSettings', falseStart: e.target.checked }));
   $('#optTest').addEventListener('change', (e) => sock.send({ type: 'setSettings', testMode: e.target.checked }));
 

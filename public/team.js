@@ -60,7 +60,7 @@
 
     const ov = $('#overlay');
     if (blocked) {
-      $('#ovTitle').textContent = blocked.code === 'kicked' ? 'Regu dipakai HP lain' : blocked.code === 'noteam' ? 'Regu tidak ditemukan' : 'Regu sudah dipakai';
+      $('#ovTitle').textContent = ({ kicked: 'Regu dipakai HP lain', noteam: 'Regu tidak ditemukan', locked: 'Regu sedang dipakai', banned: 'HP dikeluarkan', released: 'Dikeluarkan operator' })[blocked.code] || 'Regu sudah dipakai';
       $('#ovText').textContent = blocked.message;
       const b = $('#ovBtn');
       if (blocked.code === 'taken') { b.textContent = 'Ambil alih regu ini'; b.classList.remove('hidden'); }
@@ -113,7 +113,7 @@
         break;
       case 'kicked':
         joined = false;
-        blocked = { code: msg.reason === 'disabled' ? 'noteam' : 'kicked', message: msg.message || 'Regu ini sekarang dibuka di perangkat lain.' };
+        blocked = { code: msg.reason === 'disabled' ? 'noteam' : msg.reason === 'released' ? 'released' : 'kicked', message: msg.message || 'Regu ini sekarang dibuka di perangkat lain.' };
         sock.stop();
         render();
         break;

@@ -72,6 +72,13 @@ Saat pertama dijalankan dibuat `config.json`:
 ```
 Ganti dengan 4-12 huruf/angka, simpan, lalu jalankan ulang server. **Ganti sebelum lomba.** 5 kali salah PIN = terkunci 30 detik.
 
+## Keamanan: orang iseng
+- `/operator` dan `/juri` dilindungi PIN yang dicek di server, jadi link yang kelihatan tidak membuat siapa pun bisa masuk.
+- Halaman regu tidak pakai PIN (cukup scan QR). Karena itu ada **Kunci regu** (bawaan aktif, di tab Aturan): HP regu yang sedang tersambung tidak bisa direbut HP lain.
+- Kalau HP asli regu tidak bisa masuk karena sudah dipakai orang lain: operator buka tab **Layar & Info**, tekan **Lepas HP** (atau **Lepas & blokir** untuk menolak HP itu 10 menit), lalu HP asli masuk lagi.
+- Saran: sebelum lomba mulai, pastikan semua regu berstatus "HP tersambung" di tab Layar & Info, lalu biarkan Kunci regu aktif. Jangan tampilkan halaman awal (QR) ke peserta setelah semua tersambung.
+- Layar dan halaman skor hanya bisa melihat, tidak bisa mengubah apa pun.
+
 ## Alur lomba
 `RESET` → `BUKA BEL` → regu menekan → pemenang → beri nilai (Benar/Salah) → `Soal berikutnya` → `RESET`.
 Tombol pintas (juri/operator): **Spasi** reset ronde · **L** buka/tutup bel · **U** atau **Ctrl+Z** urungkan.

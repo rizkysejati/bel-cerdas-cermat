@@ -98,6 +98,7 @@ function defaultState() {
     teams: DEFAULT_TEAMS.map((t) => ({ ...t })),
     permissions: { ...DEFAULT_PERMS },
     falseStart: false,   // menekan sebelum bel dibuka = terkunci pada ronde itu
+    lockTeams: true,     // HP regu yang sedang aktif tidak bisa direbut HP lain
     testMode: false,
     soundPack: 'buzzer', // suara pemenang: buzzer (mp3) | bel | sirine
     autoTimer: false,    // timer mulai otomatis setelah ada pemenang bel
@@ -143,6 +144,7 @@ function loadState() {
       ['skor', 'timer', 'soal', 'benarSalah'].forEach((k) => { s.permissions[k] = true; });
     }
     s.falseStart = raw.falseStart === true;
+    s.lockTeams = raw.lockTeams !== false;
     s.testMode = raw.testMode === true;
     s.autoTimer = raw.autoTimer === true;
     if (SOUND_PACKS.includes(raw.soundPack)) s.soundPack = raw.soundPack;
@@ -474,6 +476,8 @@ function restore(snap) {
 /* ------------------------------------------------------------------ */
 const clients = new Set();
 const holders = new Map(); // id regu -> client (satu HP satu regu)
+const bannedDevices = new Map(); // deviceId -> waktu blokir berakhir (HP yang dilepas operator)
+const BAN_MS = 10 * 60 * 1000;
 
 function send(client, obj) {
   try { client.ws.send(JSON.stringify(obj)); } catch (e) { /* abaikan */ }
@@ -507,6 +511,7 @@ function stateMsg() {
     reactionMs: state.reactionMs,
     falsed: state.falsed,
     falseStart: state.falseStart,
+    lockTeams: state.lockTeams,
     testMode: state.testMode,
     soundPack: state.soundPack,
     autoTimer: state.autoTimer,
@@ -804,8 +809,25 @@ function handleOperator(client, msg) {
       changed();
       return;
     }
+    case 'releaseTeam': {
+      const id = String(msg.team || '').toUpperCase().slice(0, 1);
+      const holder = holders.get(id);
+      const team = state.teams.find((t) => t.id === id);
+      if (!holder || !team) return;
+      holders.delete(id);
+      holder.role = null;
+      let note = team.name;
+      if (msg.ban === true && holder.deviceId) { bannedDevices.set(holder.deviceId, Date.now() + BAN_MS); note += ' (HP diblokir 10 menit)'; }
+      send(holder, { type: 'kicked', reason: 'released', message: 'HP ini dikeluarkan dari regu oleh operator.' });
+      holder.ws.close(4002);
+      addLog('lepas_hp', 'Operator', note);
+      console.log('HP ' + note + ' dilepas operator');
+      changed();
+      return;
+    }
     case 'setSettings': {
       const notes = [];
+      if (typeof msg.lockTeams === 'boolean') { state.lockTeams = msg.lockTeams; notes.push('kunci regu ' + (msg.lockTeams ? 'aktif' : 'mati')); }
       if (typeof msg.falseStart === 'boolean') { state.falseStart = msg.falseStart; notes.push('false start ' + (msg.falseStart ? 'aktif' : 'mati')); }
       if (typeof msg.testMode === 'boolean') { state.testMode = msg.testMode; notes.push('mode tes ' + (msg.testMode ? 'aktif' : 'mati')); }
       if (typeof msg.autoTimer === 'boolean') { state.autoTimer = msg.autoTimer; notes.push('timer otomatis ' + (msg.autoTimer ? 'aktif' : 'mati')); }
@@ -927,10 +949,19 @@ function handleJoin(client, msg) {
     return;
   }
   const deviceId = String(msg.deviceId || '').slice(0, 64);
+  const banUntil = deviceId ? bannedDevices.get(deviceId) : 0;
+  if (banUntil && banUntil > Date.now()) {
+    send(client, { type: 'joinError', code: 'banned', message: 'HP ini dikeluarkan oleh operator. Hubungi operator.' });
+    return;
+  }
   const holder = holders.get(id);
   if (holder && holder !== client) {
     const sameDevice = deviceId && holder.deviceId === deviceId;
     const holderAlive = Date.now() - holder.lastSeen < TAKEN_GRACE_MS;
+    if (!sameDevice && holderAlive && state.lockTeams) {
+      send(client, { type: 'joinError', code: 'locked', message: `${team.name} sedang dipakai HP lain. Minta operator melepaskannya kalau ini HP regu Anda.` });
+      return;
+    }
     if (!sameDevice && holderAlive && !msg.force) {
       send(client, { type: 'joinError', code: 'taken', message: `${team.name} sudah dipakai HP lain.` });
       return;
@@ -1069,7 +1100,7 @@ const ACTION_LABEL = {
   benar: 'Jawaban benar', salah: 'Jawaban salah', rebutan_benar: 'Rebutan benar', rebutan_salah: 'Rebutan salah',
   skor: 'Ubah skor', reset_skor: 'Reset skor', reset_semua: 'Reset semua', soal: 'Ganti soal/babak',
   timer_mulai: 'Timer mulai', timer_lanjut: 'Timer lanjut', timer_jeda: 'Timer jeda', timer_ulang: 'Timer diulang', timer_habis: 'Timer habis',
-  pengaturan: 'Pengaturan', undo: 'Urungkan',
+  pengaturan: 'Pengaturan', undo: 'Urungkan', lepas_hp: 'HP regu dilepas',
 };
 function logCsv() {
   const rows = [csvRow(['No', 'Waktu', 'Babak', 'Soal', 'Aksi', 'Pelaku', 'Detail'])];

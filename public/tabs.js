@@ -2,6 +2,10 @@
    Bagian tanpa data-tab selalu tampil. Tab terakhir diingat per halaman. */
 (function () {
   'use strict';
+  // menu "Halaman": tutup kalau klik di luar
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('details.nav-menu[open]').forEach((d) => { if (!d.contains(e.target)) d.removeAttribute('open'); });
+  });
   const nav = document.getElementById('tabs');
   if (!nav) return;
   const key = 'bel_tab_' + location.pathname.replace(/\W+/g, '_');

@@ -641,3 +641,18 @@ kbd { background: var(--fill); border-radius: 4px; }
 
 /* kontras tinggi di layar tetap hitam-putih, tidak ikut mode gelap */
 body.contrast .timerbox, body.contrast .bigstatus, body.contrast .board-card { border-radius: 2vmin; }
+
+/* menu "Halaman" di bilah atas */
+.nav-menu { position: relative; }
+.nav-menu summary { list-style: none; cursor: pointer; user-select: none; }
+.nav-menu summary::-webkit-details-marker { display: none; }
+.nav-menu summary::after { content: ' \25BE'; }
+.nav-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 170px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px; display: grid; }
+.nav-pop a { text-decoration: none; padding: 9px 12px; border-radius: 6px; font-weight: 600; color: var(--ink); }
+.nav-pop a:hover { background: var(--fill); }
+@media (max-width: 520px) { .nav-pop { right: auto; left: 0; } }
+
+/* daftar HP regu (operator) */
+.holder-list { display: grid; gap: 8px; margin: 12px 0; }
+.holder-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-left: 6px solid var(--team); border-radius: 10px; background: var(--card); }
+.holder-row .muted { flex: 1; min-width: 120px; }
