@@ -33,6 +33,7 @@
             <a href="/layar/2" target="_blank" rel="noopener">Layar 2</a>
             <a href="/skor" target="_blank" rel="noopener">Skor penonton</a>
             <a href="/juri" target="_blank" rel="noopener">Panel juri</a>
+            <a href="/laporan" target="_blank" rel="noopener">Laporan akhir</a>
           </div>
         </details>
         <div class="conn" aria-live="polite"><span id="dot" class="dot off"></span><span id="connText">Menyambung...</span></div>
@@ -128,6 +129,7 @@
         <div class="row-wrap">
           <button id="dlLog" class="btn btn-soft btn-mini" type="button">Unduh riwayat (CSV)</button>
           <button id="dlScore" class="btn btn-soft btn-mini" type="button">Unduh skor akhir (CSV)</button>
+          <a class="btn btn-primary btn-mini" href="/laporan" target="_blank" rel="noopener">Laporan akhir (cetak)</a>
         </div>
         <div id="historyPanel"><ul id="logList" class="log-list"></ul></div>
         <p class="muted small">File CSV memakai pemisah titik koma (;) dan terbuka rapi di Excel. Tombol pintas: <kbd>Spasi</kbd> reset · <kbd>L</kbd> buka/tutup · <kbd>U</kbd> urungkan.</p>
@@ -183,6 +185,32 @@
       </section>
 
       <section class="card" data-tab="aturan">
+        <h2>Aturan menjawab</h2>
+        <label class="switch-row">
+          <input id="optLockout" type="checkbox">
+          <span><b>Kunci regu setelah salah</b><br><small class="muted">Regu yang dinilai salah tidak bisa menekan bel lagi di soal yang sama. Terbuka otomatis saat ganti soal.</small></span>
+        </label>
+        <label class="switch-row">
+          <input id="optRebutan" type="checkbox">
+          <span><b>Rebutan otomatis</b><br><small class="muted">Kalau pemenang bel dinilai salah, bel langsung dibuka lagi untuk regu lain (timer ikut mulai kalau timer otomatis aktif). Butuh "Kunci regu setelah salah".</small></span>
+        </label>
+      </section>
+
+      <section class="card" data-tab="aturan">
+        <h2>Cadangan data</h2>
+        <p class="muted small">Skor dan riwayat dicadangkan otomatis tiap 5 menit kalau ada perubahan (30 cadangan terakhir, di folder data/backup).</p>
+        <p id="lastBackup" class="small">Belum ada cadangan.</p>
+        <div class="row-wrap">
+          <button id="backupNow" class="btn btn-soft btn-mini" type="button">Cadangkan sekarang</button>
+        </div>
+        <div class="row-wrap">
+          <select id="backupSel" class="select"></select>
+          <button id="backupRestore" class="btn btn-soft btn-mini" type="button">Pulihkan</button>
+        </div>
+        <p id="backupMsg" class="muted small"></p>
+      </section>
+
+      <section class="card" data-tab="aturan">
         <h2>Keamanan regu</h2>
         <label class="switch-row">
           <input id="optLock" type="checkbox">
@@ -210,12 +238,14 @@
         <h2>Terhubung sekarang</h2>
         <div id="onlineInfo" class="muted"></div>
         <div id="teamHolders" class="holder-list"></div>
+        <p id="netSpread" class="muted small"></p>
         <div class="link-row">
           <a class="btn btn-soft" href="/" target="_blank" rel="noopener">Halaman awal + QR</a>
           <a class="btn btn-soft" href="/juri" target="_blank" rel="noopener">Panel juri</a>
           <a class="btn btn-soft" href="/layar" target="_blank" rel="noopener">Layar 1</a>
           <a class="btn btn-soft" href="/layar/2" target="_blank" rel="noopener">Layar 2</a>
           <a class="btn btn-soft" href="/skor" target="_blank" rel="noopener">Skor (HP penonton)</a>
+          <a class="btn btn-soft" href="/laporan" target="_blank" rel="noopener">Laporan akhir</a>
         </div>
       </section>
     </main>

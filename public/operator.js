@@ -170,6 +170,10 @@
     // opsi
     $('#optFalse').checked = !!st.falseStart;
     $('#optLock').checked = !!st.lockTeams;
+    $('#optLockout').checked = !!st.lockoutWrong;
+    $('#optRebutan').checked = !!st.autoRebutan;
+    $('#optRebutan').disabled = !st.lockoutWrong;
+    $('#lastBackup').textContent = st.lastBackup ? 'Cadangan terakhir: ' + new Date(st.lastBackup.at || st.lastBackup.time || Date.now()).toLocaleString('id-ID') : 'Belum ada cadangan.';
     $('#optTest').checked = !!st.testMode;
 
     // izin
@@ -190,11 +194,12 @@
       hl.textContent = '';
       st.teams.forEach((x) => {
         const row = document.createElement('div'); row.className = 'holder-row';
-        row.style.setProperty('--team', x.color);
+        row.style.setProperty('--team', x.color); row.dataset.team = x.id;
         const sw = document.createElement('span'); sw.className = 'swatch';
         const nm = document.createElement('b'); nm.textContent = x.name;
         const stt = document.createElement('span'); stt.className = 'muted'; stt.textContent = x.connected ? 'HP tersambung' : 'HP belum tersambung';
-        row.append(sw, nm, stt);
+        const nt = document.createElement('span'); nt.className = 'net';
+        row.append(sw, nm, stt, nt);
         if (x.connected) {
           const a = document.createElement('button'); a.type = 'button'; a.className = 'btn btn-soft btn-mini'; a.textContent = 'Lepas HP';
           a.addEventListener('click', () => Bel.dialog.confirm({ title: 'Lepas HP ' + x.name + '?', text: 'HP yang sekarang dipakai akan dikeluarkan. Regu bisa tersambung lagi dari HP mana pun.', okText: 'Lepas' }).then((y) => { if (y) sock.send({ type: 'releaseTeam', team: x.id }); }));
@@ -265,6 +270,35 @@
     Bel.dialog.confirm({ title: 'Kosongkan semua skor?', text: 'Semua regu kembali ke 0. Masih bisa diurungkan.', okText: 'Ya, kosongkan', danger: true }).then((y) => { if (y) sock.send({ type: 'resetScores' }); });
   });
 
+  $('#optLockout').addEventListener('change', (e) => sock.send({ type: 'setSettings', lockoutWrong: e.target.checked }));
+  $('#optRebutan').addEventListener('change', (e) => sock.send({ type: 'setSettings', autoRebutan: e.target.checked }));
+  $('#backupNow').addEventListener('click', () => sock.send({ type: 'backupNow' }));
+  $('#backupRestore').addEventListener('click', () => {
+    const name = $('#backupSel').value;
+    if (!name) return;
+    Bel.dialog.confirm({ title: 'Pulihkan cadangan?', text: 'Skor dan riwayat kembali ke ' + $('#backupSel').selectedOptions[0].textContent + '. Keadaan sekarang dicadangkan dulu.', okText: 'Pulihkan', danger: true }).then((y) => { if (y) sock.send({ type: 'restoreBackup', name }); });
+  });
+  function fillBackups(list) {
+    const sel = $('#backupSel'); sel.textContent = '';
+    (list || []).forEach((n) => { const o = document.createElement('option'); o.value = n; const m = n.match(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/); o.textContent = m ? m[3] + '/' + m[2] + '/' + m[1] + ' ' + m[4] + ':' + m[5] + ':' + m[6] : n; sel.appendChild(o); });
+    $('#backupRestore').disabled = !(list && list.length);
+  }
+  const netEls = {};
+  function paintNet(teams) {
+    const vals = [];
+    st && st.teams.forEach((x) => {
+      const n = teams[x.id]; const row = document.querySelector('.holder-row[data-team="' + x.id + '"] .net');
+      if (!row) return;
+      if (!x.connected || !n) { row.textContent = ''; row.className = 'net'; return; }
+      if (n.quiet > 5000) { row.textContent = 'tidak merespons'; row.className = 'net weak'; return; }
+      if (typeof n.rtt !== 'number') { row.textContent = 'mengukur...'; row.className = 'net'; return; }
+      vals.push(n.rtt);
+      row.textContent = n.rtt + ' ms';
+      row.className = 'net ' + (n.rtt <= 80 ? 'good' : n.rtt <= 200 ? 'mid' : 'weak');
+    });
+    const sp = $('#netSpread');
+    if (sp) sp.textContent = vals.length > 1 ? 'Selisih jeda antar regu: ' + (Math.max.apply(null, vals) - Math.min.apply(null, vals)) + ' ms' + (Math.max.apply(null, vals) - Math.min.apply(null, vals) > 100 ? ' (cukup besar, cek WiFi regu yang lambat)' : '') : '';
+  }
   $('#optLock').addEventListener('change', (e) => sock.send({ type: 'setSettings', lockTeams: e.target.checked }));
   $('#optFalse').addEventListener('change', (e) => sock.send({ type: 'setSettings', falseStart: e.target.checked }));
   $('#optTest').addEventListener('change', (e) => sock.send({ type: 'setSettings', testMode: e.target.checked }));
@@ -307,7 +341,7 @@
   function onMessage(msg) {
     switch (msg.type) {
       case 'authOk': auth.set('operator', msg.token); break;
-      case 'joined': $('#pin').value = ''; showApp(); if (!built) build(); render(); break;
+      case 'joined': $('#pin').value = ''; showApp(); if (!built) build(); render(); sock.send({ type: 'listBackups' }); break;
       case 'authError':
         if (msg.code === 'badtoken') { auth.clear('operator'); showLogin('Sesi habis. Masukkan PIN lagi.'); }
         else if (msg.code === 'locked') showLogin('Terlalu banyak PIN salah. Coba lagi dalam ' + msg.seconds + ' detik.');
@@ -315,6 +349,9 @@
         break;
       case 'state': st = msg; applyEvent(msg); render(); break;
       case 'log': case 'logAdd': panels.onMessage(msg); break;
+      case 'backups': fillBackups(msg.list); $('#backupMsg').textContent = msg.ok === false ? 'Cadangan gagal dibuat.' : (msg.ok ? 'Cadangan dibuat.' : ''); break;
+      case 'restored': $('#backupMsg').textContent = msg.ok ? 'Pemulihan berhasil.' : 'Pemulihan gagal.'; break;
+      case 'net': paintNet(msg.teams || {}); break;
       case 'timerEnd': BelAudio.timerEnd(); break;
       case 'winner': BelAudio.winner(st && st.soundPack); break;
       case 'reset': BelAudio.stopSounds(); break;

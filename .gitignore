@@ -6,3 +6,4 @@ data/logo.*
 .DS_Store
 Thumbs.db
 data/log.json
+data/backup/

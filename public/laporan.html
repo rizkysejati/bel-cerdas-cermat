@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Laporan akhir - Bel Cerdas Cermat</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/mode.js"></script>
+</head>
+<body class="laporan-page">
+  <main class="container">
+    <div id="msg" class="card hidden"></div>
+    <div id="report" class="hidden">
+      <div class="report-head">
+        <img id="repLogo" class="hidden" alt="">
+        <h1 id="repName">Bel Cerdas Cermat</h1>
+        <div id="repInfo" class="muted"></div>
+      </div>
+      <table class="report-table">
+        <thead id="repHead"></thead>
+        <tbody id="repBody"></tbody>
+      </table>
+      <div class="report-tools no-print">
+        <button id="printBtn" class="btn btn-primary" type="button">Cetak / simpan PDF</button>
+        <button id="pngBtn" class="btn btn-soft" type="button">Unduh gambar (PNG)</button>
+        <button id="csvBtn" class="btn btn-soft" type="button">Unduh CSV</button>
+        <button id="refreshBtn" class="btn btn-soft" type="button">Muat ulang</button>
+        <a class="btn btn-soft" href="/operator">Kembali</a>
+      </div>
+    </div>
+  </main>
+  <script src="/shared.js"></script>
+  <script src="/laporan.js"></script>
+</body>
+</html>

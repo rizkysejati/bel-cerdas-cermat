@@ -30,6 +30,7 @@
     if (st.winner === teamId) return 'menang';
     if (st.winner) return 'terkunci';
     if (st.falsed && st.falsed.includes(teamId)) return 'salahstart';
+    if (st.wrongTeams && st.wrongTeams.includes(teamId)) return 'salah';
     return st.open ? 'siap' : 'tutup';
   }
 
@@ -48,6 +49,7 @@
     if (view === 'siap') { label = 'SIAP'; sub = 'Tekan secepatnya!'; hint = 'Bel terbuka'; }
     else if (view === 'tutup') { label = 'BEL DITUTUP'; sub = 'Tunggu juri membuka bel'; hint = st.falseStart && !st.testMode ? 'Jangan menekan sebelum bel dibuka!' : ''; }
     else if (view === 'salahstart') { label = 'SALAH START'; sub = 'Terkunci sampai ronde berikutnya'; hint = 'Kamu menekan sebelum bel dibuka'; }
+    else if (view === 'salah') { label = 'TERKUNCI'; sub = 'Jawabanmu salah di soal ini'; hint = 'Tunggu soal berikutnya'; }
     else if (view === 'terkunci') {
       const w = st.teams.find((t) => t.id === st.winner);
       label = 'TERKUNCI'; sub = (w ? w.name : 'Regu lain') + ' lebih dulu'; hint = 'Tunggu juri mereset bel';
@@ -57,6 +59,7 @@
     bellSub.textContent = sub;
     $('#hint').textContent = hint;
     bell.disabled = !(view === 'siap' || view === 'tutup');
+    if (view === 'siap' && st.wrongTeams && st.wrongTeams.length) bellSub.textContent = 'Rebutan! Tekan secepatnya';
 
     const ov = $('#overlay');
     if (blocked) {
@@ -130,6 +133,9 @@
           bell.classList.remove('shake'); void bell.offsetWidth; bell.classList.add('shake');
           vibrate([120, 60, 120]);
           BelAudio.beep(200, 0.3, 'square', 0.2);
+        } else if (msg.reason === 'wrong') {
+          bell.classList.remove('shake'); void bell.offsetWidth; bell.classList.add('shake');
+          vibrate(80);
         } else if (msg.reason === 'closed') {
           bell.classList.remove('shake'); void bell.offsetWidth; bell.classList.add('shake');
           bellSub.textContent = 'Bel belum dibuka!';

@@ -41,7 +41,7 @@
   }
   function statusBlock(big) {
     let mode = 'closed', main = 'BEL DITUTUP', sub = 'Menunggu juri membuka bel';
-    if (st.open) { mode = 'open'; main = 'BEL TERBUKA'; sub = 'Siapa yang tercepat?'; }
+    if (st.open) { mode = 'open'; main = 'BEL TERBUKA'; sub = 'Siapa yang tercepat?'; const wt = (st.wrongTeams || []).map((id) => { const t = st.teams.find((x) => x.id === id); return t ? t.name : id; }); if (wt.length) sub = 'Rebutan! ' + wt.join(', ') + ' sudah menjawab salah'; }
     const box = el('div', 'bigstatus ' + (big ? 'is-big' : 'is-small'));
     box.dataset.mode = mode;
     box.append(el('div', 'bigstatus-main', main), el('div', 'bigstatus-sub', sub));

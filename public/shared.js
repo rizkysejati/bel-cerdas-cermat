@@ -200,6 +200,7 @@
       this.ws = null;
       this.retry = 0;
       this.pingMs = null;
+      this.rtts = [];
       this.connected = false;
       this.stopped = false;
       this.lastPong = 0;
@@ -232,6 +233,7 @@
         try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.type === 'pong') {
           this.pingMs = Math.max(0, Math.round(performance.now() - m.t));
+          this.rtts.push(this.pingMs); if (this.rtts.length > 5) this.rtts.shift();
           this.lastPong = Date.now();
           this._status();
           return;
@@ -276,7 +278,10 @@
       this._ping();
     }
 
-    _ping() { this.send({ type: 'ping', t: performance.now() }); }
+    _ping() {
+      const r = this.rtts.length ? Math.round(this.rtts.reduce((a, b) => a + b, 0) / this.rtts.length) : undefined;
+      this.send({ type: 'ping', t: performance.now(), rtt: r });
+    }
 
     _status() { if (this.o.onStatus) this.o.onStatus({ connected: this.connected, ping: this.pingMs }); }
 
@@ -435,6 +440,20 @@
       alert: (o) => open(Object.assign({ cancelText: null, okText: 'Mengerti', icon: '' }, o)),
     };
   })();
+
+  /* ---------- watermark pembuat (semua halaman, ikut tercetak) ---------- */
+  function addCredit() {
+    if (document.querySelector('.site-credit')) return;
+    const f = document.createElement('footer');
+    f.className = 'site-credit';
+    f.append('Dibuat oleh Rizky Dwi Karunia Sejati · ');
+    [['GitHub', 'https://github.com/rizkysejati'], ['Instagram', 'https://instagram.com/iky.ikyy_']].forEach((x, i) => {
+      if (i) f.append(' · ');
+      const a = document.createElement('a'); a.href = x[1]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = x[0]; f.appendChild(a);
+    });
+    document.body.appendChild(f);
+  }
+  if (document.body) addCredit(); else document.addEventListener('DOMContentLoaded', addCredit);
 
   window.Bel = { dialog, clock, fmtClock, BABAK_LABEL, $, store, getDeviceId, fmtReaction, BelAudio, BelSocket, paintConnection, auth, applyEvent, inkFor };
 })();

@@ -656,3 +656,36 @@ body.contrast .timerbox, body.contrast .bigstatus, body.contrast .board-card { b
 .holder-list { display: grid; gap: 8px; margin: 12px 0; }
 .holder-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-left: 6px solid var(--team); border-radius: 10px; background: var(--card); }
 .holder-row .muted { flex: 1; min-width: 120px; }
+
+/* ---------- kunci setelah salah, kualitas koneksi ---------- */
+.team-page[data-view="salah"] { background: var(--lock-bg); }
+.team-page[data-view="salah"] .bell { --bell: #e2a8ad; --bell-ink: #5e1520; }
+.wrong-line { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-top: .7rem; padding: .5rem .7rem; border: 1px solid var(--line); background: var(--fill); }
+.holder-row .net { margin-left: auto; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.holder-row .net.good { color: var(--good); }
+.holder-row .net.mid { color: var(--amber); }
+.holder-row .net.weak { color: var(--bad); }
+
+/* ---------- halaman laporan ---------- */
+.laporan-page .report-head { text-align: center; margin: 1rem 0 1.2rem; }
+.laporan-page .report-head img { max-height: 70px; margin-bottom: .4rem; }
+.laporan-page .report-head h1 { margin: 0; font-size: 1.6rem; }
+.report-table { width: 100%; border-collapse: collapse; background: var(--card); }
+.report-table th, .report-table td { padding: .6rem .7rem; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.report-table th:nth-child(-n+2), .report-table td:nth-child(-n+2) { text-align: left; }
+.report-table th { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.report-table tr.top td { font-weight: 700; }
+.report-table td.total { font-weight: 700; font-size: 1.1rem; }
+.report-table .swatch { display: inline-block; width: .8rem; height: .8rem; background: var(--team); margin-right: .5rem; }
+.report-tools { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: center; margin: 1rem 0; }
+@media print {
+  .no-print, .topbar, .mode-btn { display: none !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .report-table th, .report-table td { border-bottom: 1px solid #999; color: #000; }
+  .report-table { background: #fff; }
+}
+
+/* ---------- watermark pembuat ---------- */
+.site-credit { text-align: center; font-size: .75rem; color: var(--muted); padding: .8rem 1rem 1rem; }
+.site-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+@media print { .site-credit { display: block !important; color: #444; position: fixed; bottom: 0; left: 0; right: 0; } }

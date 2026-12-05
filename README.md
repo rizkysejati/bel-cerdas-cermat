@@ -72,6 +72,18 @@ Saat pertama dijalankan dibuat `config.json`:
 ```
 Ganti dengan 4-12 huruf/angka, simpan, lalu jalankan ulang server. **Ganti sebelum lomba.** 5 kali salah PIN = terkunci 30 detik.
 
+## Aturan menjawab, cadangan, dan laporan
+
+- **Kunci regu setelah salah** (bawaan aktif): regu yang dinilai salah tidak bisa menekan bel lagi di soal yang sama. Kunci terbuka otomatis saat ganti soal, atau manual lewat tombol **Buka kunci** di tab Lomba.
+- **Rebutan otomatis** (bawaan mati, nyalakan di tab Aturan): kalau pemenang bel dinilai salah, bel langsung dibuka lagi untuk regu lain. Kalau timer otomatis aktif, timer ikut mulai lagi. Semua bisa diurungkan.
+- **Cadangan**: skor dan riwayat disalin otomatis tiap 5 menit (kalau ada perubahan) ke folder `data/backup/`, disimpan 30 terakhir. Di tab Aturan ada tombol **Cadangkan sekarang** dan **Pulihkan**. Pulihkan akan mencadangkan keadaan sekarang dulu.
+- **Kualitas koneksi**: di tab Layar & Info, tiap regu menampilkan jeda (ms) HP-nya. Hijau sampai 80 ms, kuning sampai 200 ms, merah di atas itu. Kalau selisih antar regu besar, cek WiFi regu yang lambat supaya adil.
+- **Laporan akhir**: buka `/laporan` (setelah masuk sebagai operator atau juri). Isinya peringkat dengan skor per babak, bisa dicetak atau disimpan jadi PDF, dan CSV-nya bisa diunduh.
+
+## Watermark
+
+Semua halaman menampilkan "Dibuat oleh Rizky Dwi Karunia Sejati" dengan link GitHub dan Instagram di bagian bawah, termasuk saat dicetak/PDF. Gambar peringkat (PNG) dari halaman /laporan diberi tulisan `github.com/rizkysejati · @iky.ikyy_`. Untuk mengubahnya, edit fungsi `addCredit` di `public/shared.js`.
+
 ## Keamanan: orang iseng
 - `/operator` dan `/juri` dilindungi PIN yang dicek di server, jadi link yang kelihatan tidak membuat siapa pun bisa masuk.
 - Halaman regu tidak pakai PIN (cukup scan QR). Karena itu ada **Kunci regu** (bawaan aktif, di tab Aturan): HP regu yang sedang tersambung tidak bisa direbut HP lain.

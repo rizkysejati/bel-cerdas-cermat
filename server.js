@@ -99,6 +99,8 @@ function defaultState() {
     permissions: { ...DEFAULT_PERMS },
     falseStart: false,   // menekan sebelum bel dibuka = terkunci pada ronde itu
     lockTeams: true,     // HP regu yang sedang aktif tidak bisa direbut HP lain
+    lockoutWrong: true,  // regu yang menjawab salah tidak bisa menekan bel lagi di soal yang sama
+    autoRebutan: false,  // setelah pemenang bel dinilai salah: ronde direset dan bel dibuka lagi untuk regu lain
     testMode: false,
     soundPack: 'buzzer', // suara pemenang: buzzer (mp3) | bel | sirine
     autoTimer: false,    // timer mulai otomatis setelah ada pemenang bel
@@ -116,6 +118,8 @@ function defaultState() {
     openedAt: null,
     falsed: [],          // regu yang salah start pada ronde ini
     scores: Object.fromEntries(DEFAULT_TEAMS.map((t) => [t.id, 0])),
+    babakScores: Object.fromEntries(BABAK.map((b) => [b, Object.fromEntries(DEFAULT_TEAMS.map((t) => [t.id, 0]))])),
+    wrongTeams: [],      // regu yang sudah menjawab salah di soal ini
     roundId: 1,
   };
 }
@@ -145,6 +149,8 @@ function loadState() {
     }
     s.falseStart = raw.falseStart === true;
     s.lockTeams = raw.lockTeams !== false;
+    s.lockoutWrong = raw.lockoutWrong !== false;
+    s.autoRebutan = raw.autoRebutan === true;
     s.testMode = raw.testMode === true;
     s.autoTimer = raw.autoTimer === true;
     if (SOUND_PACKS.includes(raw.soundPack)) s.soundPack = raw.soundPack;
@@ -179,10 +185,19 @@ function loadState() {
     if (raw.scores && typeof raw.scores === 'object') {
       DEFAULT_TEAMS.forEach((t) => { if (Number.isFinite(raw.scores[t.id])) s.scores[t.id] = Math.trunc(raw.scores[t.id]); });
     }
+    if (raw.babakScores && typeof raw.babakScores === 'object') {
+      BABAK.forEach((b) => {
+        const src = raw.babakScores[b];
+        if (src && typeof src === 'object') DEFAULT_TEAMS.forEach((t) => { if (Number.isFinite(src[t.id])) s.babakScores[b][t.id] = Math.trunc(src[t.id]); });
+      });
+    } else if (BABAK.includes(raw.babak)) { // data lama: seluruh skor dianggap milik babak yang sedang berjalan
+      DEFAULT_TEAMS.forEach((t) => { s.babakScores[raw.babak][t.id] = s.scores[t.id]; });
+    }
     if (Number.isInteger(raw.roundId) && raw.roundId > 0) s.roundId = raw.roundId;
     s.open = raw.open === true;
     const active = s.teams.slice(0, s.teamCount).map((t) => t.id);
     if (Array.isArray(raw.falsed)) s.falsed = raw.falsed.filter((id) => active.includes(id));
+    if (Array.isArray(raw.wrongTeams)) s.wrongTeams = raw.wrongTeams.filter((id) => active.includes(id));
     if (typeof raw.winner === 'string' && active.includes(raw.winner)) {
       s.winner = raw.winner;
       s.winnerTime = Number(raw.winnerTime) || null;
@@ -198,6 +213,8 @@ function loadState() {
 
 let state = loadState();
 let saveTimer = null;
+let lastBackup = null;        // { at, name } cadangan terakhir
+let dirtySinceBackup = false; // ada perubahan sejak cadangan terakhir?
 
 function saveNow() {
   try {
@@ -210,6 +227,7 @@ function saveNow() {
   }
 }
 function scheduleSave() {
+  dirtySinceBackup = true;
   if (saveTimer) return;
   saveTimer = setTimeout(() => { saveTimer = null; saveNow(); }, 200);
 }
@@ -457,6 +475,7 @@ function snapshot() {
     scores: { ...state.scores }, babak: state.babak, soal: state.soal,
     winner: state.winner, winnerTime: state.winnerTime, reactionMs: state.reactionMs,
     open: state.open, openedAt: state.openedAt, falsed: [...state.falsed], roundId: state.roundId,
+    wrongTeams: [...state.wrongTeams], babakScores: JSON.parse(JSON.stringify(state.babakScores)),
   };
 }
 function pushUndo(label, perm, resetTimerOnUndo) {
@@ -469,6 +488,8 @@ function restore(snap) {
   state.winner = snap.winner; state.winnerTime = snap.winnerTime; state.reactionMs = snap.reactionMs;
   state.open = snap.open; state.openedAt = snap.openedAt; state.falsed = [...snap.falsed];
   state.roundId = snap.roundId;
+  state.wrongTeams = [...snap.wrongTeams];
+  state.babakScores = JSON.parse(JSON.stringify(snap.babakScores));
 }
 
 /* ------------------------------------------------------------------ */
@@ -512,6 +533,10 @@ function stateMsg() {
     falsed: state.falsed,
     falseStart: state.falseStart,
     lockTeams: state.lockTeams,
+    lockoutWrong: state.lockoutWrong,
+    autoRebutan: state.autoRebutan,
+    wrongTeams: state.wrongTeams,
+    lastBackup,
     testMode: state.testMode,
     soundPack: state.soundPack,
     autoTimer: state.autoTimer,
@@ -572,9 +597,23 @@ const SCORE_KINDS = {
   stealWrong:   { sign: -1, action: 'rebutan_salah', text: 'Rebutan salah' },
 };
 
+// Semua perubahan skor lewat sini supaya total dan skor per babak selalu sama
+function addScore(id, delta) {
+  state.scores[id] += delta;
+  const b = state.babakScores[state.babak];
+  b[id] = (b[id] || 0) + delta;
+}
+function zeroScores() {
+  DEFAULT_TEAMS.forEach((t) => {
+    state.scores[t.id] = 0;
+    BABAK.forEach((b) => { state.babakScores[b][t.id] = 0; });
+  });
+}
+
 function handleMessage(client, msg) {
   switch (msg.type) {
     case 'ping':
+      if (Number.isFinite(msg.rtt) && msg.rtt >= 0 && msg.rtt < 60000) client.rtt = Math.round(msg.rtt);
       send(client, { type: 'pong', t: msg.t, serverTime: Date.now() });
       return;
     case 'auth': return handleAuth(client, msg);
@@ -587,6 +626,7 @@ function handleMessage(client, msg) {
       // Diproses sesuai urutan tiba (FIFO): penekan pertama menang, sisanya diabaikan.
       if (state.winner) { send(client, { type: 'ignored', reason: 'locked' }); return; }
       if (state.falsed.includes(team.id)) { send(client, { type: 'ignored', reason: 'falsed' }); return; }
+      if (state.wrongTeams.includes(team.id)) { send(client, { type: 'ignored', reason: 'wrong' }); return; }
       if (!state.open) {
         if (state.falseStart && !state.testMode) { // salah start: terkunci sampai ronde di-reset
           state.falsed.push(team.id);
@@ -652,9 +692,28 @@ function handleMessage(client, msg) {
       const kind = SCORE_KINDS[msg.kind];
       if (!team || !kind) return;
       const delta = kind.sign * state.rules[msg.kind];
-      pushUndo(`${kind.text} ${team.name} (${signed(delta)})`, 'benarSalah');
-      state.scores[team.id] += delta;
+      const wasWinner = state.winner === team.id;
+      const rebut = msg.kind === 'wrong' && wasWinner && state.autoRebutan && state.lockoutWrong;
+      pushUndo(`${kind.text} ${team.name} (${signed(delta)})`, 'benarSalah', rebut);
+      addScore(team.id, delta);
       addLog(kind.action, actorOf(client), `${team.name} ${signed(delta)} → skor ${state.scores[team.id]}`);
+      if (kind.sign < 0 && state.lockoutWrong && !state.wrongTeams.includes(team.id)) {
+        state.wrongTeams.push(team.id);
+        addLog('terkunci', 'Sistem', `${team.name} tidak bisa menekan bel lagi di soal ${state.soal}`);
+      }
+      // rebutan otomatis: pemenang bel menjawab salah -> ronde direset, bel dibuka untuk regu lain
+      if (rebut) {
+        clearRound();
+        const rest = activeTeams().filter((t) => !state.wrongTeams.includes(t.id));
+        if (rest.length) {
+          state.open = true; state.openedAt = Date.now();
+          if (state.autoTimer) timerStart(undefined, 'Sistem');
+          addLog('rebutan_otomatis', 'Sistem', 'bel dibuka lagi untuk ' + rest.map((t) => t.name).join(', '));
+        } else {
+          addLog('rebutan_otomatis', 'Sistem', 'semua regu sudah menjawab salah, bel tidak dibuka');
+        }
+        broadcast({ type: 'reset', roundId: state.roundId });
+      }
       changed();
       return;
     }
@@ -664,7 +723,7 @@ function handleMessage(client, msg) {
       const delta = Number(msg.delta);
       if (!team || !isInt(delta, -1000, 1000) || delta === 0) return;
       pushUndo(`Skor ${team.name} (${signed(delta)})`, 'skor');
-      state.scores[team.id] += delta;
+      addScore(team.id, delta);
       addLog('skor', actorOf(client), `${team.name} ${signed(delta)} (manual) → skor ${state.scores[team.id]}`);
       changed();
       return;
@@ -675,7 +734,7 @@ function handleMessage(client, msg) {
       const value = Number(msg.value);
       if (!team || !isInt(value, -99999, 99999)) return;
       pushUndo(`Skor ${team.name} jadi ${value}`, 'skor');
-      state.scores[team.id] = value;
+      addScore(team.id, value - state.scores[team.id]);
       addLog('skor', actorOf(client), `${team.name} diatur jadi ${value}`);
       changed();
       return;
@@ -695,7 +754,7 @@ function handleMessage(client, msg) {
       undoStack.push({ label: 'Ganti soal/babak', perm: 'soal', resetTimerOnUndo: false, snap: prev });
       if (undoStack.length > MAX_UNDO) undoStack.shift();
       if (nextBabak !== state.babak) { state.babak = nextBabak; did += 'Babak ' + BABAK_LABEL[nextBabak] + '. '; }
-      if (nextSoal !== state.soal) { state.soal = nextSoal; did += 'Soal ' + nextSoal + '.'; }
+      if (nextSoal !== state.soal) { state.soal = nextSoal; state.wrongTeams = []; did += 'Soal ' + nextSoal + '.'; }
       addLog('soal', actorOf(client), did.trim());
       changed();
       return;
@@ -731,6 +790,16 @@ function handleMessage(client, msg) {
       if (!can(client, 'timer')) return denied(client, 'timer');
       timerReset();
       addLog('timer_ulang', actorOf(client), '');
+      changed();
+      return;
+    }
+
+    case 'clearWrong': {
+      if (!can(client, 'reset')) return denied(client, 'reset');
+      if (!state.wrongTeams.length) return;
+      pushUndo('Buka kunci regu', 'reset');
+      state.wrongTeams = [];
+      addLog('buka_kunci', actorOf(client), 'semua regu boleh menekan bel lagi di soal ' + state.soal);
       changed();
       return;
     }
@@ -809,6 +878,24 @@ function handleOperator(client, msg) {
       changed();
       return;
     }
+    case 'backupNow': {
+      const b = doBackup('manual');
+      if (b) addLog('cadangan', 'Operator', b.name);
+      send(client, { type: 'backups', list: listBackups().slice(0, 30), ok: !!b });
+      broadcastState();
+      return;
+    }
+    case 'listBackups':
+      send(client, { type: 'backups', list: listBackups().slice(0, 30) });
+      return;
+    case 'restoreBackup': {
+      const ok = restoreBackup(String(msg.name || ''));
+      if (ok) addLog('pulihkan', 'Operator', String(msg.name));
+      send(client, { type: 'restored', ok, name: String(msg.name || '') });
+      if (ok) broadcast({ type: 'reset', roundId: state.roundId });
+      broadcastState();
+      return;
+    }
     case 'releaseTeam': {
       const id = String(msg.team || '').toUpperCase().slice(0, 1);
       const holder = holders.get(id);
@@ -828,6 +915,8 @@ function handleOperator(client, msg) {
     case 'setSettings': {
       const notes = [];
       if (typeof msg.lockTeams === 'boolean') { state.lockTeams = msg.lockTeams; notes.push('kunci regu ' + (msg.lockTeams ? 'aktif' : 'mati')); }
+      if (typeof msg.lockoutWrong === 'boolean') { state.lockoutWrong = msg.lockoutWrong; if (!msg.lockoutWrong) state.wrongTeams = []; notes.push('kunci setelah salah ' + (msg.lockoutWrong ? 'aktif' : 'mati')); }
+      if (typeof msg.autoRebutan === 'boolean') { state.autoRebutan = msg.autoRebutan; notes.push('rebutan otomatis ' + (msg.autoRebutan ? 'aktif' : 'mati')); }
       if (typeof msg.falseStart === 'boolean') { state.falseStart = msg.falseStart; notes.push('false start ' + (msg.falseStart ? 'aktif' : 'mati')); }
       if (typeof msg.testMode === 'boolean') { state.testMode = msg.testMode; notes.push('mode tes ' + (msg.testMode ? 'aktif' : 'mati')); }
       if (typeof msg.autoTimer === 'boolean') { state.autoTimer = msg.autoTimer; notes.push('timer otomatis ' + (msg.autoTimer ? 'aktif' : 'mati')); }
@@ -854,7 +943,7 @@ function handleOperator(client, msg) {
     }
     case 'resetScores': {
       pushUndo('Reset semua skor', 'skor');
-      DEFAULT_TEAMS.forEach((t) => { state.scores[t.id] = 0; });
+      zeroScores();
       addLog('reset_skor', 'Operator', 'semua skor jadi 0');
       changed();
       return;
@@ -867,7 +956,8 @@ function handleOperator(client, msg) {
     case 'resetAll': {
       pushUndo('Reset semua', 'reset', true);
       clearRound();
-      DEFAULT_TEAMS.forEach((t) => { state.scores[t.id] = 0; });
+      zeroScores();
+      state.wrongTeams = [];
       state.soal = 1;
       addLog('reset_semua', 'Operator', 'ronde, skor, dan soal dikembalikan');
       broadcast({ type: 'reset', roundId: state.roundId });
@@ -878,6 +968,76 @@ function handleOperator(client, msg) {
     default:
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* CADANGAN OTOMATIS                                                   */
+/* ------------------------------------------------------------------ */
+const BACKUP_DIR = path.join(DATA_DIR, 'backup');
+const BACKUP_KEEP = 30;
+const BACKUP_EVERY_MS = 5 * 60 * 1000;
+
+function stamp(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+function listBackups() {
+  try {
+    return fs.readdirSync(BACKUP_DIR).filter((f) => /^state-\d{8}-\d{6}\.json$/.test(f)).sort().reverse();
+  } catch (e) { return []; }
+}
+function doBackup(why) {
+  try {
+    saveNow(); saveLogNow();
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    let name = 'state-' + stamp(new Date()) + '.json';
+    if (fs.existsSync(path.join(BACKUP_DIR, name))) return lastBackup; // sudah ada pada detik yang sama
+    fs.writeFileSync(path.join(BACKUP_DIR, name), JSON.stringify(state, null, 2));
+    fs.writeFileSync(path.join(BACKUP_DIR, name.replace('state-', 'log-')), JSON.stringify(logEntries));
+    listBackups().slice(BACKUP_KEEP).forEach((f) => {
+      try { fs.unlinkSync(path.join(BACKUP_DIR, f)); fs.unlinkSync(path.join(BACKUP_DIR, f.replace('state-', 'log-'))); } catch (e) { /* abaikan */ }
+    });
+    lastBackup = { at: Date.now(), name };
+    dirtySinceBackup = false;
+    console.log('Cadangan dibuat: ' + name + (why ? ' (' + why + ')' : ''));
+    return lastBackup;
+  } catch (e) {
+    console.error('! Gagal membuat cadangan:', e.message);
+    return null;
+  }
+}
+{ const l = listBackups()[0]; if (l) { try { lastBackup = { at: fs.statSync(path.join(BACKUP_DIR, l)).mtimeMs, name: l }; } catch (e) { /* abaikan */ } } }
+setInterval(() => { if (dirtySinceBackup) { doBackup('otomatis'); broadcastState(); } }, BACKUP_EVERY_MS).unref();
+
+function restoreBackup(name) {
+  if (!/^state-\d{8}-\d{6}\.json$/.test(name)) return false;
+  const sf = path.join(BACKUP_DIR, name);
+  const lf = path.join(BACKUP_DIR, name.replace('state-', 'log-'));
+  if (!fs.existsSync(sf)) return false;
+  doBackup('sebelum dipulihkan');
+  try {
+    fs.copyFileSync(sf, STATE_FILE);
+    if (fs.existsSync(lf)) fs.copyFileSync(lf, LOG_FILE);
+  } catch (e) { console.error('! Gagal memulihkan:', e.message); return false; }
+  clearTimeout(timerHandle); timerHandle = null;
+  state = loadState();
+  try { logEntries = JSON.parse(fs.readFileSync(LOG_FILE, 'utf8')); logSeq = logEntries.reduce((m, e) => Math.max(m, e.n || 0), 0); } catch (e) { /* biarkan */ }
+  undoStack.length = 0;
+  armTimer();
+  return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* KUALITAS KONEKSI (jeda tiap HP regu, dikirim ke operator)           */
+/* ------------------------------------------------------------------ */
+setInterval(() => {
+  const ops = [...clients].filter((c) => c.role === 'operator');
+  if (!ops.length) return;
+  const now = Date.now();
+  const teams = {};
+  for (const [id, c] of holders) teams[id] = { rtt: Number.isFinite(c.rtt) ? c.rtt : null, quiet: now - c.lastSeen };
+  const msg = { type: 'net', teams };
+  ops.forEach((c) => send(c, msg));
+}, 2000).unref();
 
 /* ---------- login & bergabung ---------- */
 function handleAuth(client, msg) {
@@ -1100,17 +1260,25 @@ const ACTION_LABEL = {
   benar: 'Jawaban benar', salah: 'Jawaban salah', rebutan_benar: 'Rebutan benar', rebutan_salah: 'Rebutan salah',
   skor: 'Ubah skor', reset_skor: 'Reset skor', reset_semua: 'Reset semua', soal: 'Ganti soal/babak',
   timer_mulai: 'Timer mulai', timer_lanjut: 'Timer lanjut', timer_jeda: 'Timer jeda', timer_ulang: 'Timer diulang', timer_habis: 'Timer habis',
-  pengaturan: 'Pengaturan', undo: 'Urungkan', lepas_hp: 'HP regu dilepas',
+  pengaturan: 'Pengaturan', undo: 'Urungkan', lepas_hp: 'HP regu dilepas', terkunci: 'Regu terkunci (salah)', buka_kunci: 'Kunci regu dibuka', rebutan_otomatis: 'Rebutan otomatis', cadangan: 'Cadangan data', pulihkan: 'Data dipulihkan',
 };
 function logCsv() {
   const rows = [csvRow(['No', 'Waktu', 'Babak', 'Soal', 'Aksi', 'Pelaku', 'Detail'])];
   logEntries.forEach((e, i) => rows.push(csvRow([i + 1, fmtTime(e.t), BABAK_LABEL[e.babak] || e.babak, e.soal, ACTION_LABEL[e.action] || e.action, e.actor, e.detail])));
   return '﻿' + rows.join('\r\n') + '\r\n';
 }
+function ranking() {
+  const list = activeTeams().map((t) => ({
+    id: t.id, name: t.name, color: t.color, total: state.scores[t.id] || 0,
+    perBabak: Object.fromEntries(BABAK.map((b) => [b, state.babakScores[b][t.id] || 0])),
+  })).sort((a, b) => b.total - a.total);
+  let rank = 0, last = null;
+  list.forEach((t, i) => { if (t.total !== last) { rank = i + 1; last = t.total; } t.rank = rank; });
+  return list;
+}
 function scoreCsv() {
-  const rows = [csvRow(['Peringkat', 'Regu', 'Skor', 'Acara', 'Babak', 'Soal terakhir'])];
-  const sorted = activeTeams().map((t) => ({ name: t.name, score: state.scores[t.id] || 0 })).sort((a, b) => b.score - a.score);
-  sorted.forEach((t, i) => rows.push(csvRow([i + 1, t.name, t.score, state.eventName, BABAK_LABEL[state.babak], state.soal])));
+  const rows = [csvRow(['Peringkat', 'Regu', ...BABAK.map((b) => BABAK_LABEL[b]), 'Total', 'Acara', 'Babak berjalan', 'Soal terakhir'])];
+  ranking().forEach((t) => rows.push(csvRow([t.rank, t.name, ...BABAK.map((b) => t.perBabak[b]), t.total, state.eventName, BABAK_LABEL[state.babak], state.soal])));
   return '﻿' + rows.join('\r\n') + '\r\n';
 }
 function handleCsv(req, res, kind) {
@@ -1134,6 +1302,17 @@ const server = http.createServer((req, res) => {
     });
   }
   if (p === '/api/logo') return handleLogoApi(req, res);
+  if (p === '/api/laporan') {
+    const sess = getSession(req.headers['x-token']);
+    const okk = sess && (sess.role === 'operator' || (sess.role === 'juri' && state.permissions.riwayat));
+    if (!okk) return json(res, 401, { ok: false, error: 'Tidak diizinkan.' });
+    return json(res, 200, {
+      ok: true, eventName: state.eventName, now: Date.now(), testMode: state.testMode,
+      babak: BABAK.map((b) => ({ id: b, label: BABAK_LABEL[b] })), current: state.babak, soal: state.soal,
+      logo: state.logoFile ? '/logo?v=' + state.logoVer : null, teams: ranking(),
+    });
+  }
+  if (p === '/laporan') return sendFile(res, path.join(PUBLIC_DIR, 'laporan.html'));
   if (p === '/api/riwayat.csv') return handleCsv(req, res, 'log');
   if (p === '/api/skor.csv') return handleCsv(req, res, 'skor');
   if (p === '/logo') {
@@ -1207,6 +1386,6 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(line + '\n');
 });
 
-function shutdown() { saveNow(); saveLogNow(); process.exit(0); }
+function shutdown() { saveNow(); saveLogNow(); if (dirtySinceBackup) doBackup('server dimatikan'); process.exit(0); }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

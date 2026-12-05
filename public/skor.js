@@ -29,7 +29,8 @@
     } else if (st.open) {
       card.dataset.mode = 'open';
       $('#statusMain').textContent = 'BEL TERBUKA';
-      $('#statusSub').textContent = 'Siapa yang tercepat?';
+      const wt = (st.wrongTeams || []).map((id) => { const t = st.teams.find((x) => x.id === id); return t ? t.name : id; });
+      $('#statusSub').textContent = wt.length ? 'Rebutan! ' + wt.join(', ') + ' sudah salah' : 'Siapa yang tercepat?';
     } else {
       card.dataset.mode = 'closed';
       $('#statusMain').textContent = 'BEL DITUTUP';

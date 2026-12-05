@@ -124,7 +124,8 @@
       const box = $('#roundPanel');
       if (!box) return;
       const can = perm('soal');
-      const sig = JSON.stringify([can, role]);
+      const canReset = perm('reset');
+      const sig = JSON.stringify([can, role, canReset]);
       if (sig !== sigRound) {
         sigRound = sig;
         box.textContent = '';
@@ -147,6 +148,12 @@
         prev.disabled = !can; next.disabled = !can;
         soalRow.append(prev, num, next);
         box.append(babakRow, soalRow);
+        const wl = el('div', 'wrong-line hidden'); wl.id = 'wrongLine';
+        const wt = el('span', 'small', ''); wt.id = 'wrongTxt';
+        const wb = btn('Buka kunci', 'btn-soft btn-mini', () => send({ type: 'clearWrong' }));
+        wb.disabled = !canReset;
+        wl.append(wt, wb);
+        box.appendChild(wl);
         if (!can) box.appendChild(el('p', 'muted small', 'Ganti soal tidak diizinkan untuk juri.'));
       }
       const sel = $('#babakSel');
@@ -154,6 +161,9 @@
       const bt = $('#babakTxt');
       if (bt) bt.textContent = BABAK_LABEL[st.babak] || st.babak;
       $('#soalNum').textContent = String(st.soal);
+      const wrong = (st.wrongTeams || []).map((id) => { const t = st.teams.find((x) => x.id === id); return t ? t.name : id; });
+      const wlEl = $('#wrongLine');
+      if (wlEl) { wlEl.classList.toggle('hidden', !wrong.length); $('#wrongTxt').textContent = 'Terkunci di soal ini: ' + wrong.join(', '); }
     }
 
     /* ---------- timer ---------- */
